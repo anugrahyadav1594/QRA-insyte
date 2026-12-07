@@ -1,10 +1,15 @@
 # Root .gitignore for QRA-insyte
+
+# Frontend (Next.js / Node)
 node_modules/
-.DS_Store
 *.log
-.env
-.env.local
-.env.*.local
+.next/
+out/
+.turbo/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 /frontend/apps/web/.next/
 /frontend/apps/web/out/
 /frontend/apps/web/next-env.d.ts
@@ -13,3 +18,58 @@ node_modules/
 /frontend/.playwright-screenshots/
 /frontend/test-results/
 /frontend/playwright-report/
+
+# Python / API
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.venv/
+venv/
+ENV/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment & secrets (never commit credentials or private data)
+.env
+.env.*
+!.env.example
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Licensed raw market datasets & local dumps (never commit raw licensed data)
+data/raw/
+data/licensed/
+*.parquet
+*.sqlite
+*.db
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
