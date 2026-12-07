@@ -1,18 +1,26 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createInsyteQueryClient } from '@insyte/api-client';
 import { ReconnectBanner } from '@insyte/ui';
 
-/**
- * Tracks authoritative server-refresh cycles so unsubmitted local drafts
- * can be replaced when reconnect refreshes state from the server.
- */
-const ReconnectRevisionContext = createContext<number>(0);
+export interface ReconnectContextValue {
+  reconnectRevision: number;
+  reportDraftReplaced: () => void;
+}
+
+const ReconnectContext = createContext<ReconnectContextValue>({
+  reconnectRevision: 0,
+  reportDraftReplaced: () => {},
+});
 
 export function useReconnectRevision(): number {
-  return useContext(ReconnectRevisionContext);
+  return useContext(ReconnectContext).reconnectRevision;
+}
+
+export function useReconnectContext(): ReconnectContextValue {
+  return useContext(ReconnectContext);
 }
 
 export function Providers({
@@ -28,19 +36,22 @@ export function Providers({
   const [refreshedNotice, setRefreshedNotice] = useState(false);
   const [reconnectRevision, setReconnectRevision] = useState(0);
 
-  useEffect(() => {
-    const refreshFromServer = async () => {
-      setSyncing(true);
-      try {
-        await queryClient.invalidateQueries();
-        setNeedsSync(false);
-        setRefreshedNotice(true);
-        setReconnectRevision((prev) => prev + 1);
-      } finally {
-        setSyncing(false);
-      }
-    };
+  const reportDraftReplaced = useCallback(() => {
+    setRefreshedNotice(true);
+  }, []);
 
+  const refreshFromServer = useCallback(async () => {
+    setSyncing(true);
+    try {
+      await queryClient.refetchQueries({ type: 'active' });
+      setNeedsSync(false);
+      setReconnectRevision((prev) => prev + 1);
+    } finally {
+      setSyncing(false);
+    }
+  }, [queryClient]);
+
+  useEffect(() => {
     const handleOffline = () => {
       setNeedsSync(true);
       setRefreshedNotice(false);
@@ -55,23 +66,11 @@ export function Providers({
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
     };
-  }, [queryClient]);
-
-  const handleManualSync = async () => {
-    setSyncing(true);
-    try {
-      await queryClient.invalidateQueries();
-      setNeedsSync(false);
-      setRefreshedNotice(true);
-      setReconnectRevision((prev) => prev + 1);
-    } finally {
-      setSyncing(false);
-    }
-  };
+  }, [refreshFromServer]);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ReconnectRevisionContext.Provider value={reconnectRevision}>
+      <ReconnectContext.Provider value={{ reconnectRevision, reportDraftReplaced }}>
         {process.env.NODE_ENV === 'development' &&
         process.env.NEXT_PUBLIC_USE_MOCKS === 'true' &&
         isProvisionalMock ? (
@@ -86,13 +85,13 @@ export function Providers({
           <ReconnectBanner
             visible={needsSync}
             refreshedNotice={refreshedNotice}
-            onReconnect={handleManualSync}
+            onReconnect={() => void refreshFromServer()}
             onDismiss={() => setRefreshedNotice(false)}
             reconnecting={syncing}
           />
         </div>
         {children}
-      </ReconnectRevisionContext.Provider>
+      </ReconnectContext.Provider>
     </QueryClientProvider>
   );
 }

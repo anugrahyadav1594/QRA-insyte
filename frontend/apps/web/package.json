@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@insyte/api-client": "*",
+    "@insyte/chart": "*",
     "@insyte/features-tutorial": "*",
     "@insyte/mocks": "*",
     "@insyte/ui": "*",

@@ -7,6 +7,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@insyte/api-client': path.resolve(import.meta.dirname, 'packages/api-client/src/index.ts'),
+      '@insyte/chart': path.resolve(import.meta.dirname, 'packages/chart/src/index.ts'),
       '@insyte/features-tutorial': path.resolve(
         import.meta.dirname,
         'packages/features-tutorial/src/index.ts',

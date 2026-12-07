@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   parseProgressionState,
@@ -11,6 +11,7 @@ import { LEVEL_1_STAGES } from './constants';
 export interface TutorialShellProps {
   adapter: InsyteApiAdapter;
   reconnectRevision?: number;
+  onDraftReplaced?: () => void;
   onBackToEntry: () => void;
   onOpenComplete: () => void;
 }
@@ -18,6 +19,7 @@ export interface TutorialShellProps {
 export function TutorialShell({
   adapter,
   reconnectRevision = 0,
+  onDraftReplaced,
   onBackToEntry,
   onOpenComplete,
 }: TutorialShellProps) {
@@ -33,14 +35,44 @@ export function TutorialShell({
 
   const [instructorOpen, setInstructorOpen] = useState(true);
   const [answerSheetOpen, setAnswerSheetOpen] = useState(true);
-  // In-memory unsubmitted draft state; preserved across orientation changes and cleared on server reconnect refresh.
+  // In-memory unsubmitted draft state; preserved across orientation changes.
+  // Discarded on reconnect ONLY when refetched server state differs from the state the draft started against.
   const [draftNote, setDraftNote] = useState('');
+  const draftBaselineRef = useRef<string | null>(null);
+  const lastHandledReconnectRef = useRef<number>(reconnectRevision);
+
+  const serverSignature = useMemo(() => {
+    if (!progressionQuery.data || !tutorialQuery.data) return null;
+    return JSON.stringify({
+      progression: progressionQuery.data,
+      tutorial: tutorialQuery.data,
+    });
+  }, [progressionQuery.data, tutorialQuery.data]);
+
+  const handleDraftChange = (nextValue: string) => {
+    if (nextValue.length > 0 && draftBaselineRef.current === null) {
+      draftBaselineRef.current = serverSignature;
+    } else if (nextValue.length === 0) {
+      draftBaselineRef.current = null;
+    }
+    setDraftNote(nextValue);
+  };
 
   useEffect(() => {
-    if (reconnectRevision > 0) {
+    if (reconnectRevision === lastHandledReconnectRef.current) return;
+    lastHandledReconnectRef.current = reconnectRevision;
+
+    if (
+      draftNote.length > 0 &&
+      draftBaselineRef.current !== null &&
+      serverSignature !== null &&
+      serverSignature !== draftBaselineRef.current
+    ) {
       setDraftNote('');
+      draftBaselineRef.current = null;
+      onDraftReplaced?.();
     }
-  }, [reconnectRevision]);
+  }, [reconnectRevision, serverSignature, draftNote, onDraftReplaced]);
 
   if (progressionQuery.isLoading || tutorialQuery.isLoading) {
     return <LoadingState label="Loading tutorial workspace…" />;
@@ -196,8 +228,8 @@ export function TutorialShell({
                   id="tutorial-draft-note"
                   type="text"
                   value={draftNote}
-                  onChange={(e) => setDraftNote(e.target.value)}
-                  placeholder="Draft notes (cleared on server reconnect)"
+                  onChange={(e) => handleDraftChange(e.target.value)}
+                  placeholder="Draft notes (cleared on conflicting server state)"
                   className="min-h-[44px] w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
                 />
               </div>
@@ -210,8 +242,8 @@ export function TutorialShell({
                 {tutorial.feedbackMessage ?? '[PLACEHOLDER-COPY: awaiting checkpoint submission]'}
               </div>
 
-              {/* Sticky/reachable primary action area inside bottom panel so it never covers chart axes */}
-              <div className="sticky bottom-0 bg-white pt-2 pb-[env(safe-area-inset-bottom)]">
+              {/* Reachable primary action area at bottom of controls panel; never overlaps prompts or chart axes */}
+              <div className="bg-white pt-2 pb-[env(safe-area-inset-bottom)]">
                 <button
                   type="button"
                   disabled

@@ -1,0 +1,487 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CandlestickSeries,
+  createChart,
+  createSeriesMarkers,
+  type IChartApi,
+  type ISeriesApi,
+  type ISeriesMarkersPluginApi,
+  type Time,
+  type UTCTimestamp,
+} from 'lightweight-charts';
+import type { Candle } from '@insyte/api-client';
+import type { ChartToolMode, InsyteChartProps, PriceZoneDraft } from './types';
+
+function toUtcTimestamp(iso: string): UTCTimestamp {
+  return Math.floor(Date.parse(iso) / 1000) as UTCTimestamp;
+}
+
+export function windowCandles(candles: readonly Candle[], maxVisibleBars: number): readonly Candle[] {
+  if (candles.length <= maxVisibleBars) return candles;
+  return candles.slice(candles.length - maxVisibleBars);
+}
+
+export function clampZoneInterval(
+  nextLow: number,
+  nextHigh: number,
+  maxZoneWidth: number,
+  anchor: 'low' | 'high',
+): PriceZoneDraft {
+  const minStep = 0.01;
+  let low = Math.min(nextLow, nextHigh);
+  let high = Math.max(nextLow, nextHigh);
+
+  if (high - low < minStep) {
+    if (anchor === 'high') {
+      high = low + minStep;
+    } else {
+      low = high - minStep;
+    }
+  }
+
+  if (high - low > maxZoneWidth) {
+    if (anchor === 'high') {
+      high = Number((low + maxZoneWidth).toFixed(2));
+    } else {
+      low = Number((high - maxZoneWidth).toFixed(2));
+    }
+  }
+
+  return {
+    low: Number(low.toFixed(2)),
+    high: Number(high.toFixed(2)),
+  };
+}
+
+export function InsyteChart({
+  candles,
+  maxVisibleBars = 250,
+  toolMode,
+  onToolModeChange,
+  drawSubMode = 'zone',
+  onDrawSubModeChange,
+  zone,
+  maxZoneWidth,
+  onZoneChange,
+  swingMarkers,
+  onSwingMarkersChange,
+  selectedCandleIndex,
+  onSelectCandle,
+  devBannerLabel,
+}: InsyteChartProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+  const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const markersPluginRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+  const activeDragRef = useRef<'low' | 'high' | null>(null);
+
+  const [zoneCoords, setZoneCoords] = useState<{ top: number; bottom: number } | null>(null);
+
+  const visibleCandles = useMemo(
+    () => windowCandles(candles, maxVisibleBars),
+    [candles, maxVisibleBars],
+  );
+
+  const timeToIndexMap = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const c of visibleCandles) {
+      map.set(toUtcTimestamp(c.timestamp), c.index);
+    }
+    return map;
+  }, [visibleCandles]);
+
+  const selectedCandle = useMemo(
+    () => visibleCandles.find((c) => c.index === selectedCandleIndex) ?? null,
+    [visibleCandles, selectedCandleIndex],
+  );
+
+  const syncZoneCoords = useCallback(() => {
+    if (!zone || !seriesRef.current) {
+      setZoneCoords(null);
+      return;
+    }
+    const highY = seriesRef.current.priceToCoordinate(zone.high);
+    const lowY = seriesRef.current.priceToCoordinate(zone.low);
+    if (highY === null || lowY === null) {
+      setZoneCoords(null);
+      return;
+    }
+    setZoneCoords({
+      top: Math.min(highY, lowY),
+      bottom: Math.max(highY, lowY),
+    });
+  }, [zone]);
+
+  // Create chart & series once (stable series identity)
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const chart = createChart(el, {
+      width: el.clientWidth || 320,
+      height: el.clientHeight || 320,
+      layout: {
+        background: { color: '#ffffff' },
+        textColor: '#0f172a',
+      },
+      grid: {
+        vertLines: { color: '#e2e8f0' },
+        horzLines: { color: '#e2e8f0' },
+      },
+      rightPriceScale: {
+        borderColor: '#cbd5e1',
+      },
+      timeScale: {
+        borderColor: '#cbd5e1',
+        timeVisible: true,
+      },
+    });
+
+    const series = chart.addSeries(CandlestickSeries, {
+      upColor: '#15803d',
+      downColor: '#b91c1c',
+      borderVisible: false,
+      wickUpColor: '#15803d',
+      wickDownColor: '#b91c1c',
+    });
+
+    const markersPlugin = createSeriesMarkers(series, []);
+
+    chartRef.current = chart;
+    seriesRef.current = series;
+    markersPluginRef.current = markersPlugin;
+
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      if (width > 0 && height > 0) {
+        chart.applyOptions({ width: Math.floor(width), height: Math.floor(height) });
+        syncZoneCoords();
+      }
+    });
+    ro.observe(el);
+
+    return () => {
+      ro.disconnect();
+      markersPlugin.detach();
+      chart.remove();
+      chartRef.current = null;
+      seriesRef.current = null;
+      markersPluginRef.current = null;
+    };
+  }, [syncZoneCoords]);
+
+  // Update candle data without recreating series
+  useEffect(() => {
+    if (!seriesRef.current || !chartRef.current) return;
+    seriesRef.current.setData(
+      visibleCandles.map((c) => ({
+        time: toUtcTimestamp(c.timestamp),
+        open: c.open,
+        high: c.high,
+        low: c.low,
+        close: c.close,
+      })),
+    );
+    chartRef.current.timeScale().fitContent();
+    syncZoneCoords();
+  }, [visibleCandles, syncZoneCoords]);
+
+  // Update swing markers
+  useEffect(() => {
+    if (!markersPluginRef.current) return;
+    const markerSet = new Set(swingMarkers);
+    const markers = visibleCandles
+      .filter((c) => markerSet.has(c.index))
+      .map((c) => ({
+        time: toUtcTimestamp(c.timestamp) as Time,
+        position: 'aboveBar' as const,
+        color: '#0369a1',
+        shape: 'arrowDown' as const,
+        text: `S${c.index}`,
+      }));
+    markersPluginRef.current.setMarkers(markers);
+  }, [swingMarkers, visibleCandles]);
+
+  // Sync chart pan/zoom options to explicit toolMode (prevents touch conflict in draw mode)
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+
+    if (toolMode === 'pan') {
+      chart.applyOptions({
+        handleScroll: {
+          mouseWheel: true,
+          pressedMouseMove: true,
+          horzTouchDrag: true,
+          vertTouchDrag: false,
+        },
+        handleScale: false,
+      });
+    } else if (toolMode === 'zoom') {
+      chart.applyOptions({
+        handleScroll: false,
+        handleScale: {
+          mouseWheel: true,
+          pinch: true,
+          axisPressedMouseMove: true,
+        },
+      });
+    } else {
+      chart.applyOptions({
+        handleScroll: false,
+        handleScale: false,
+      });
+    }
+  }, [toolMode]);
+
+  // Keep zone overlay aligned when visible range changes
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const handler = () => syncZoneCoords();
+    chart.timeScale().subscribeVisibleLogicalRangeChange(handler);
+    return () => {
+      chart.timeScale().unsubscribeVisibleLogicalRangeChange(handler);
+    };
+  }, [syncZoneCoords]);
+
+  // Handle candle selection and swing-marker toggling
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+
+    const onClick = (param: { time?: Time }) => {
+      if (typeof param.time !== 'number') return;
+      const idx = timeToIndexMap.get(param.time);
+      if (idx === undefined) return;
+
+      onSelectCandle(idx);
+
+      if (toolMode === 'draw' && drawSubMode === 'swing') {
+        const exists = swingMarkers.includes(idx);
+        const next = exists
+          ? swingMarkers.filter((m) => m !== idx)
+          : [...swingMarkers, idx].sort((a, b) => a - b);
+        onSwingMarkersChange(next);
+      }
+    };
+
+    chart.subscribeClick(onClick);
+    return () => {
+      chart.unsubscribeClick(onClick);
+    };
+  }, [timeToIndexMap, toolMode, drawSubMode, swingMarkers, onSelectCandle, onSwingMarkersChange]);
+
+  const handleZoneHandlePointerDown =
+    (handle: 'low' | 'high') => (e: React.PointerEvent<HTMLButtonElement>) => {
+      e.stopPropagation();
+      e.preventDefault();
+      activeDragRef.current = handle;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    };
+
+  const handleZoneHandlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const active = activeDragRef.current;
+    if (!active || !zone || !containerRef.current || !seriesRef.current) return;
+    e.stopPropagation();
+    e.preventDefault();
+
+    const rect = containerRef.current.getBoundingClientRect();
+    const localY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+    const nextPrice = seriesRef.current.coordinateToPrice(localY);
+    if (nextPrice === null) return;
+
+    const clamped =
+      active === 'high'
+        ? clampZoneInterval(zone.low, nextPrice, maxZoneWidth, 'high')
+        : clampZoneInterval(nextPrice, zone.high, maxZoneWidth, 'low');
+
+    onZoneChange(clamped);
+  };
+
+  const handleZoneHandlePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (activeDragRef.current) {
+      activeDragRef.current = null;
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    }
+  };
+
+  const modeButtons: { id: ChartToolMode; label: string }[] = [
+    { id: 'pan', label: 'Pan' },
+    { id: 'zoom', label: 'Zoom' },
+    { id: 'draw', label: 'Draw' },
+  ];
+
+  return (
+    <div className="space-y-3" data-testid="insyte-chart-wrapper">
+      {devBannerLabel ? (
+        <div
+          role="status"
+          className="rounded border border-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-950"
+        >
+          {devBannerLabel} — Not historical data; not a real instrument.
+        </div>
+      ) : null}
+
+      {/* Explicit reversible tool mode bar (>=44x44 touch targets) */}
+      <div
+        role="toolbar"
+        aria-label="Chart tool modes"
+        className="flex flex-wrap items-center gap-2"
+      >
+        {modeButtons.map((btn) => {
+          const active = toolMode === btn.id;
+          return (
+            <button
+              key={btn.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onToolModeChange(btn.id)}
+              className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 motion-reduce:transition-none ${
+                active
+                  ? 'border-slate-900 bg-slate-900 text-white'
+                  : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              {active ? `[ACTIVE] ${btn.label}` : btn.label}
+            </button>
+          );
+        })}
+
+        {toolMode === 'draw' ? (
+          <>
+            {onDrawSubModeChange ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={drawSubMode === 'zone'}
+                  onClick={() => onDrawSubModeChange('zone')}
+                  className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                    drawSubMode === 'zone'
+                      ? 'border-sky-700 bg-sky-100 text-sky-950'
+                      : 'border-slate-300 bg-white text-slate-800'
+                  }`}
+                >
+                  Zone
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={drawSubMode === 'swing'}
+                  onClick={() => onDrawSubModeChange('swing')}
+                  className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                    drawSubMode === 'swing'
+                      ? 'border-sky-700 bg-sky-100 text-sky-950'
+                      : 'border-slate-300 bg-white text-slate-800'
+                  }`}
+                >
+                  Swing Marker
+                </button>
+              </div>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => onToolModeChange('pan')}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-red-700 bg-red-50 px-3 py-2 text-xs font-semibold text-red-950 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+            >
+              Exit Draw Mode
+            </button>
+          </>
+        ) : null}
+      </div>
+
+      {/* Chart Canvas + Zone Overlay */}
+      <div
+        data-testid="chart-surface"
+        className={`relative h-[300px] w-full overflow-hidden rounded-lg border border-slate-300 bg-white lg:h-[440px] ${
+          toolMode === 'draw' ? 'touch-none overscroll-none' : 'touch-pan-y'
+        }`}
+      >
+        <div ref={containerRef} className="h-full w-full" />
+
+        {zone && zoneCoords ? (
+          <div
+            data-testid="zone-overlay"
+            aria-label={`Price zone ${zone.low} to ${zone.high}`}
+            style={{
+              top: `${Math.max(0, zoneCoords.top)}px`,
+              height: `${Math.max(8, zoneCoords.bottom - zoneCoords.top)}px`,
+            }}
+            className="pointer-events-none absolute inset-x-0 border-y-2 border-sky-700 bg-sky-400/20"
+          >
+            <button
+              type="button"
+              data-testid="zone-handle-high"
+              aria-label={`Drag high zone handle (${zone.high})`}
+              onPointerDown={handleZoneHandlePointerDown('high')}
+              onPointerMove={handleZoneHandlePointerMove}
+              onPointerUp={handleZoneHandlePointerUp}
+              onPointerCancel={handleZoneHandlePointerUp}
+              className="pointer-events-auto absolute -top-5 left-4 flex min-h-[44px] min-w-[44px] touch-none items-center justify-center rounded-md border border-sky-800 bg-white px-2 text-xs font-bold text-sky-950 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+            >
+              ▲ {zone.high}
+            </button>
+
+            <button
+              type="button"
+              data-testid="zone-handle-low"
+              aria-label={`Drag low zone handle (${zone.low})`}
+              onPointerDown={handleZoneHandlePointerDown('low')}
+              onPointerMove={handleZoneHandlePointerMove}
+              onPointerUp={handleZoneHandlePointerUp}
+              onPointerCancel={handleZoneHandlePointerUp}
+              className="pointer-events-auto absolute -bottom-5 left-4 flex min-h-[44px] min-w-[44px] touch-none items-center justify-center rounded-md border border-sky-800 bg-white px-2 text-xs font-bold text-sky-950 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+            >
+              ▼ {zone.low}
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Selected Candle OHLC / Body / Wick Display (display only, no correctness check) */}
+      {selectedCandle ? (
+        <dl
+          data-testid="candle-inspector"
+          className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-900 sm:grid-cols-4"
+        >
+          <div>
+            <dt className="text-slate-600">Candle #{selectedCandle.index}</dt>
+            <dd className="font-semibold">
+              {selectedCandle.close > selectedCandle.open
+                ? '[UP] Bullish'
+                : selectedCandle.close < selectedCandle.open
+                  ? '[DOWN] Bearish'
+                  : '[FLAT] Doji'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-slate-600">O / H / L / C</dt>
+            <dd className="font-semibold">
+              {selectedCandle.open} / {selectedCandle.high} / {selectedCandle.low} /{' '}
+              {selectedCandle.close}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-slate-600">Body</dt>
+            <dd className="font-semibold">
+              {Math.abs(selectedCandle.close - selectedCandle.open).toFixed(2)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-slate-600">Upper / Lower Wick</dt>
+            <dd className="font-semibold">
+              {(selectedCandle.high - Math.max(selectedCandle.open, selectedCandle.close)).toFixed(2)}{' '}
+              /{' '}
+              {(Math.min(selectedCandle.open, selectedCandle.close) - selectedCandle.low).toFixed(2)}
+            </dd>
+          </div>
+        </dl>
+      ) : null}
+    </div>
+  );
+}

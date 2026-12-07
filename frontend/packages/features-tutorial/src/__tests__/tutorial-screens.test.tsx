@@ -132,13 +132,68 @@ describe('Level1EntryScreen', () => {
   });
 });
 
-describe('TutorialCompleteScreen', () => {
-  it('gates assessment unlock strictly through canEnterAssessment', async () => {
-    const lockedAdapter = createStubAdapter({
+describe('TutorialCompleteScreen (direct URL state matrix)', () => {
+  it.each(PROGRESSION_STATES)(
+    'renders state "%s" and only unlocks assessment when canEnterAssessment is true',
+    async (state) => {
+      const lockedAdapter = createStubAdapter({
+        getProgression: async () => ({
+          state,
+          assessmentEligible: false,
+          currentStage: 6,
+          completedStagesCount: 6,
+          totalStages: 6,
+          xpBalance: 0,
+          bestScore: null,
+          graduated: false,
+        }),
+      });
+
+      const { unmount } = renderWithQuery(
+        <TutorialCompleteScreen adapter={lockedAdapter} onBackToEntry={vi.fn()} />,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText(/\[LOCKED\] Assessment remains locked/i)).toBeInTheDocument();
+      });
+      expect(screen.queryByText(/\[UNLOCKED\]/i)).not.toBeInTheDocument();
+      unmount();
+
+      if (state === 'assessment_available' || state === 'graduated') {
+        const unlockedAdapter = createStubAdapter({
+          getProgression: async () => ({
+            state,
+            assessmentEligible: true,
+            currentStage: 6,
+            completedStagesCount: 6,
+            totalStages: 6,
+            xpBalance: 100,
+            bestScore: 84,
+            graduated: state === 'graduated',
+          }),
+        });
+
+        renderWithQuery(
+          <TutorialCompleteScreen
+            adapter={unlockedAdapter}
+            onBackToEntry={vi.fn()}
+            onEnterAssessment={vi.fn()}
+          />,
+        );
+
+        await waitFor(() => {
+          expect(screen.getByText(/\[UNLOCKED\] Assessment is unlocked/i)).toBeInTheDocument();
+        });
+      }
+    },
+  );
+
+  it('renders UnavailableState for unknown progression state on /tutorial/complete', async () => {
+    const adapter = createStubAdapter({
       getProgression: async () => ({
-        state: 'tutorial_completed',
-        assessmentEligible: false,
-        currentStage: 6,
+        state: 'unknown_complete_state',
+        assessmentEligible: true,
+        currentStage: null,
         completedStagesCount: 6,
         totalStages: 6,
         xpBalance: 0,
@@ -147,17 +202,59 @@ describe('TutorialCompleteScreen', () => {
       }),
     });
 
-    renderWithQuery(
-      <TutorialCompleteScreen adapter={lockedAdapter} onBackToEntry={vi.fn()} />,
-    );
+    renderWithQuery(<TutorialCompleteScreen adapter={adapter} onBackToEntry={vi.fn()} />);
 
     await waitFor(() => {
-      expect(screen.getByText(/\[LOCKED\] Assessment remains locked/i)).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(/UNAVAILABLE/i);
     });
+    expect(screen.queryByText(/\[UNLOCKED\]/i)).not.toBeInTheDocument();
   });
 });
 
-describe('TutorialShell orientation behaviour', () => {
+describe('TutorialShell (direct URL state matrix & orientation)', () => {
+  it.each(PROGRESSION_STATES)('renders TutorialShell for progression state "%s"', async (state) => {
+    const adapter = createStubAdapter({
+      getProgression: async () => ({
+        state,
+        assessmentEligible: state === 'assessment_available',
+        currentStage: 1,
+        completedStagesCount: 0,
+        totalStages: 6,
+        xpBalance: 0,
+        bestScore: null,
+        graduated: false,
+      }),
+    });
+
+    renderWithQuery(
+      <TutorialShell adapter={adapter} onBackToEntry={vi.fn()} onOpenComplete={vi.fn()} />,
+    );
+
+    expect(await screen.findByTestId('chart-slot')).toBeInTheDocument();
+  });
+
+  it('renders UnavailableState for unknown progression state on /tutorial', async () => {
+    const adapter = createStubAdapter({
+      getProgression: async () => ({
+        state: 'unknown_tutorial_state',
+        assessmentEligible: true,
+        currentStage: null,
+        completedStagesCount: 0,
+        totalStages: 6,
+        xpBalance: 0,
+        bestScore: null,
+        graduated: false,
+      }),
+    });
+
+    renderWithQuery(
+      <TutorialShell adapter={adapter} onBackToEntry={vi.fn()} onOpenComplete={vi.fn()} />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/UNAVAILABLE/i);
+    });
+  });
   it('does not unmount chart-slot or lose in-memory draft state across orientation changes', async () => {
     const user = userEvent.setup();
     const adapter = createStubAdapter();

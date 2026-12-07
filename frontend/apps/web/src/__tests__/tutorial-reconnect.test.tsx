@@ -5,34 +5,50 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { TutorialShell } from '@insyte/features-tutorial';
 import { createProvisionalMockAdapter } from '@insyte/mocks';
-import { Providers, useReconnectRevision } from '../components/Providers';
+import { Providers, useReconnectContext } from '../components/Providers';
+
+function ShellWithReconnect({ adapter }: { adapter: ReturnType<typeof createProvisionalMockAdapter> }) {
+  const { reconnectRevision, reportDraftReplaced } = useReconnectContext();
+  return (
+    <TutorialShell
+      adapter={adapter}
+      reconnectRevision={reconnectRevision}
+      onDraftReplaced={reportDraftReplaced}
+      onBackToEntry={vi.fn()}
+      onOpenComplete={vi.fn()}
+    />
+  );
+}
 
 describe('Providers reconnect UX with TutorialShell', () => {
-  it('refreshes from server on reconnect, clears conflicting draft, and shows dismissible notice', async () => {
+  it('discards draft and shows dismissible notice ONLY when refetched server state differs', async () => {
     const user = userEvent.setup();
-    const adapter = createProvisionalMockAdapter();
-
-    function ShellWithReconnect() {
-      const reconnectRevision = useReconnectRevision();
-      return (
-        <TutorialShell
-          adapter={adapter}
-          reconnectRevision={reconnectRevision}
-          onBackToEntry={vi.fn()}
-          onOpenComplete={vi.fn()}
-        />
-      );
-    }
+    let stageNumber = 1;
+    const adapter = createProvisionalMockAdapter({
+      getTutorialState: async () => ({
+        stageNumber,
+        checkpointIndex: 0,
+        visibleCandles: [],
+        promptId: `stage-${stageNumber}-checkpoint-0`,
+        submitted: false,
+        feedbackCode: null,
+        feedbackMessage: null,
+        completed: false,
+      }),
+    });
 
     render(
       <Providers>
-        <ShellWithReconnect />
+        <ShellWithReconnect adapter={adapter} />
       </Providers>,
     );
 
     const draftInput = await screen.findByLabelText(/Unsubmitted Draft Scratchpad/i);
     await user.type(draftInput, 'stale local draft');
     expect(draftInput).toHaveValue('stale local draft');
+
+    // Server advances before reconnect
+    stageNumber = 2;
 
     act(() => {
       window.dispatchEvent(new Event('offline'));
@@ -49,6 +65,35 @@ describe('Providers reconnect UX with TutorialShell', () => {
     });
 
     await user.click(screen.getByRole('button', { name: /dismiss/i }));
+    expect(screen.queryByText(/Screen was refreshed from the server\./i)).not.toBeInTheDocument();
+  });
+
+  it('keeps unsubmitted draft and does not show notice when refetched server state is unchanged', async () => {
+    const user = userEvent.setup();
+    const adapter = createProvisionalMockAdapter();
+
+    render(
+      <Providers>
+        <ShellWithReconnect adapter={adapter} />
+      </Providers>,
+    );
+
+    const draftInput = await screen.findByLabelText(/Unsubmitted Draft Scratchpad/i);
+    await user.type(draftInput, 'valid local draft');
+    expect(draftInput).toHaveValue('valid local draft');
+
+    act(() => {
+      window.dispatchEvent(new Event('offline'));
+    });
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Connection interrupted/i)).not.toBeInTheDocument();
+    });
+
+    expect(screen.getByLabelText(/Unsubmitted Draft Scratchpad/i)).toHaveValue('valid local draft');
     expect(screen.queryByText(/Screen was refreshed from the server\./i)).not.toBeInTheDocument();
   });
 });

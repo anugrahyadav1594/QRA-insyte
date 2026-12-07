@@ -9,6 +9,8 @@ export const MOCK_IDENTIFIERS = [
   '@insyte/mocks',
   'provisional-attempt-1',
   'provisional mock',
+  'SYNTHETIC-DEV-ONLY',
+  'generateSyntheticDevCandles',
 ];
 
 export const LEAKAGE_GUARD_KEYS = [
