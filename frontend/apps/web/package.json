@@ -11,6 +11,9 @@
   "dependencies": {
     "@insyte/api-client": "*",
     "@insyte/chart": "*",
+    "@insyte/features-assessment": "*",
+    "@insyte/features-codex": "*",
+    "@insyte/features-profile": "*",
     "@insyte/features-tutorial": "*",
     "@insyte/mocks": "*",
     "@insyte/ui": "*",

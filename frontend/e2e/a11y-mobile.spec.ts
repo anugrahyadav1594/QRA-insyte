@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-const ROUTES = ['/', '/tutorial', '/tutorial/complete', '/dev-chart-spike'] as const;
+const ROUTES = ['/', '/tutorial', '/tutorial/complete', '/third-party-notices', '/dev-chart-spike', '/dev-screens'] as const;
 
 const WIDTH_HEIGHT_MATRIX = [
   { name: '320-portrait', width: 320, height: 568 },
@@ -26,13 +26,13 @@ test.describe('Step 6 Accessibility & Mobile Pass', () => {
       expect(results.violations).toEqual([]);
     });
 
-    test(`every visible interactive control is >= 44x44 CSS px on ${route}`, async ({ page }) => {
+    test(`every visible interactive control on the page is >= 44x44 CSS px on ${route}`, async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 667 });
       await page.goto(route, { waitUntil: 'networkidle' });
       await expect(page.getByText(/Loading/i)).toHaveCount(0, { timeout: 10_000 });
 
       const controls = page.locator(
-        'main button:visible, main a:visible, main input:visible, main [role="slider"]:visible',
+        'button:visible:not([data-nextjs-dev-tools-button]), a:visible:not(#tv-attr-logo), input:visible, [role="slider"]:visible',
       );
       const count = await controls.count();
       expect(count).toBeGreaterThan(0);
@@ -122,6 +122,61 @@ test.describe('Step 6 Accessibility & Mobile Pass', () => {
       'aria-pressed',
       'true',
     );
+  });
+
+  test('keyboard flow on /tutorial and /third-party-notices footer link', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto('/tutorial', { waitUntil: 'networkidle' });
+    await expect(page.getByText(/Loading/i)).toHaveCount(0, { timeout: 10_000 });
+
+    const toggleBtn = page.getByRole('button', { name: /Hide Instructions/i });
+    await toggleBtn.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: /Show Instructions/i })).toBeVisible();
+
+    const draftInput = page.getByLabel(/Unsubmitted Draft Scratchpad/i);
+    await draftInput.focus();
+    await page.keyboard.type('keyboard note');
+    await expect(draftInput).toHaveValue('keyboard note');
+
+    // Footer link to Third-party notices
+    await page.getByRole('link', { name: /Third-party notices/i }).click();
+    await expect(page.getByRole('heading', { name: /Third-party notices/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'https://www.tradingview.com/' })).toBeVisible();
+  });
+
+  test('axe WCAG 2.1 AA passes on all /dev-screens tabs and chart draw state', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/dev-screens', { waitUntil: 'networkidle' });
+
+    for (const tabLabel of [
+      'Stage 5 Form',
+      'Assessment Entry',
+      'Assessment Case',
+      'Assessment Result',
+      'Profile',
+      'Codex',
+    ]) {
+      await page.getByRole('button', { name: tabLabel }).click();
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    }
+
+    await page.goto('/dev-chart-spike', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /^Draw$/i }).click();
+    await page.getByRole('button', { name: /Swing Marker/i }).click();
+    await page.getByTestId('chart-surface').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+
+    const chartResults = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze();
+    expect(chartResults.violations).toEqual([]);
   });
 
   test.describe('reduced motion preference', () => {

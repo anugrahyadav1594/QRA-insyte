@@ -8,6 +8,18 @@ export default defineConfig({
     alias: {
       '@insyte/api-client': path.resolve(import.meta.dirname, 'packages/api-client/src/index.ts'),
       '@insyte/chart': path.resolve(import.meta.dirname, 'packages/chart/src/index.ts'),
+      '@insyte/features-assessment': path.resolve(
+        import.meta.dirname,
+        'packages/features-assessment/src/index.ts',
+      ),
+      '@insyte/features-codex': path.resolve(
+        import.meta.dirname,
+        'packages/features-codex/src/index.ts',
+      ),
+      '@insyte/features-profile': path.resolve(
+        import.meta.dirname,
+        'packages/features-profile/src/index.ts',
+      ),
       '@insyte/features-tutorial': path.resolve(
         import.meta.dirname,
         'packages/features-tutorial/src/index.ts',

@@ -57,5 +57,44 @@ test.describe('Stage 3 Chart Touch-Emulation Spike', () => {
     // Exit draw mode back to Pan
     await page.getByRole('button', { name: /Exit Draw Mode/i }).click();
     await expect(page.getByRole('button', { name: /^Pan$/i })).toHaveAttribute('aria-pressed', 'true');
+
+    // Verify zone overlay stays aligned inside chart surface after pan & zoom
+    const surface = page.getByTestId('chart-surface');
+    const surfaceBox = await surface.boundingBox();
+    expect(surfaceBox).not.toBeNull();
+    if (surfaceBox) {
+      const cx = surfaceBox.x + surfaceBox.width / 2;
+      const cy = surfaceBox.y + surfaceBox.height / 2;
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await page.mouse.move(cx - 60, cy, { steps: 5 });
+      await page.mouse.up();
+
+      const overlayAfterPan = await page.getByTestId('zone-overlay').boundingBox();
+      expect(overlayAfterPan).not.toBeNull();
+      if (overlayAfterPan) {
+        expect(overlayAfterPan.y).toBeGreaterThanOrEqual(surfaceBox.y);
+        expect(overlayAfterPan.y + overlayAfterPan.height).toBeLessThanOrEqual(
+          surfaceBox.y + surfaceBox.height,
+        );
+      }
+
+      // Switch to Zoom and wheel-zoom
+      await page.getByRole('button', { name: /^Zoom$/i }).click();
+      await page.mouse.move(cx, cy);
+      await page.mouse.wheel(0, -120);
+
+      const overlayAfterZoom = await page.getByTestId('zone-overlay').boundingBox();
+      expect(overlayAfterZoom).not.toBeNull();
+      if (overlayAfterZoom) {
+        expect(overlayAfterZoom.y).toBeGreaterThanOrEqual(surfaceBox.y);
+        expect(overlayAfterZoom.y + overlayAfterZoom.height).toBeLessThanOrEqual(
+          surfaceBox.y + surfaceBox.height,
+        );
+      }
+    }
+
+    // Verify attributionLogo is enabled and Third-party notices page is reachable
+    await expect(page.locator('#tv-attr-logo')).toBeAttached();
   });
 });

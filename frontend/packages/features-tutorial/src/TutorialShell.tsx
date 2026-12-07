@@ -132,7 +132,7 @@ export function TutorialShell({
   return (
     <section
       aria-label="Tutorial Shell"
-      className="flex min-h-[calc(100dvh-5rem)] flex-col gap-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      className="flex min-h-[calc(100dvh-5rem)] flex-col gap-4 pb-28 lg:pb-6"
     >
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 text-slate-900">
         <div>
@@ -170,7 +170,7 @@ export function TutorialShell({
           data-testid="chart-slot"
           role="region"
           aria-label="Chart region placeholder"
-          className="order-1 flex min-h-[260px] w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-white p-6 text-center text-slate-700 landscape:max-lg:min-h-[180px] lg:min-h-[480px]"
+          className="order-1 flex min-h-[260px] w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-white p-6 text-center text-slate-700 landscape:max-lg:min-h-[140px] landscape:max-lg:p-3 lg:min-h-[480px]"
         >
           <p className="text-sm font-semibold text-slate-900">Chart Region (Placeholder Slot)</p>
           <p className="mt-1 text-xs text-slate-700">
@@ -247,20 +247,25 @@ export function TutorialShell({
                 <span className="font-semibold">Feedback: </span>
                 {tutorial.feedbackMessage ?? '[PLACEHOLDER-COPY: awaiting checkpoint submission]'}
               </div>
-
-              {/* Reachable primary action area at bottom of controls panel; never overlaps prompts or chart axes */}
-              <div className="bg-white pt-2 pb-[env(safe-area-inset-bottom)]">
-                <button
-                  type="button"
-                  disabled
-                  aria-disabled="true"
-                  className="inline-flex min-h-[44px] min-w-[44px] w-full items-center justify-center rounded-md bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
-                >
-                  Submit Checkpoint (Enabled in Step 4)
-                </button>
-              </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Sticky primary action bar with safe-area padding; scroll container reserves pb-28 so nothing is hidden */}
+      <div
+        data-testid="tutorial-sticky-action-bar"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-300 bg-white/95 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-sm lg:static lg:border-t-0 lg:bg-transparent lg:p-0"
+      >
+        <div className="mx-auto max-w-6xl">
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            className="inline-flex min-h-[44px] min-w-[44px] w-full items-center justify-center rounded-md bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 lg:w-auto"
+          >
+            Submit Checkpoint (Enabled in Step 4)
+          </button>
         </div>
       </div>
     </section>

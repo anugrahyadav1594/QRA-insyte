@@ -11,6 +11,7 @@ export const MOCK_IDENTIFIERS = [
   'provisional mock',
   'SYNTHETIC-DEV-ONLY',
   'generateSyntheticDevCandles',
+  'DEV-FIXTURE-ONLY',
 ];
 
 export const LEAKAGE_GUARD_KEYS = [

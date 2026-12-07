@@ -59,17 +59,21 @@ test.describe('Step 4(a) viewport screenshots & layout checks', () => {
           const chartBox = await page.getByTestId('chart-slot').boundingBox();
           const submitBtn = page.getByRole('button', { name: /Submit Checkpoint/i });
           const submitBox = await submitBtn.boundingBox();
-          const draftInputBox = await page
-            .getByLabel(/Unsubmitted Draft Scratchpad/i)
-            .boundingBox();
+          const checkpointBox = await page.getByText(/Checkpoint Question/i).boundingBox();
 
           expect(chartBox).not.toBeNull();
           expect(submitBox).not.toBeNull();
-          expect(draftInputBox).not.toBeNull();
+          expect(checkpointBox).not.toBeNull();
 
-          if (chartBox && submitBox && draftInputBox) {
+          if (chartBox && submitBox && checkpointBox) {
             expect(rectsOverlap(chartBox, submitBox)).toBe(false);
-            expect(rectsOverlap(draftInputBox, submitBox)).toBe(false);
+            expect(rectsOverlap(checkpointBox, submitBox)).toBe(false);
+
+            // At 375x667 and 667x375, sticky primary action must be inside the viewport
+            if (vp.width < 768) {
+              expect(submitBox.y).toBeGreaterThanOrEqual(0);
+              expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(vp.height);
+            }
           }
 
           if (vp.width < 1024) {

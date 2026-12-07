@@ -125,7 +125,7 @@ export function InsyteChart({
       layout: {
         background: { color: '#ffffff' },
         textColor: '#0f172a',
-        attributionLogo: false,
+        attributionLogo: true,
       },
       grid: {
         vertLines: { color: '#e2e8f0' },
@@ -239,14 +239,21 @@ export function InsyteChart({
     }
   }, [toolMode]);
 
-  // Keep zone overlay aligned when visible range changes
+  // Keep zone overlay aligned when visible range or time scale changes (pan, zoom, autoscale)
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
-    const handler = () => syncZoneCoords();
+    const handler = () => {
+      syncZoneCoords();
+      requestAnimationFrame(syncZoneCoords);
+    };
     chart.timeScale().subscribeVisibleLogicalRangeChange(handler);
+    chart.timeScale().subscribeVisibleTimeRangeChange(handler);
+    chart.timeScale().subscribeSizeChange(handler);
     return () => {
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(handler);
+      chart.timeScale().unsubscribeVisibleTimeRangeChange(handler);
+      chart.timeScale().unsubscribeSizeChange(handler);
     };
   }, [syncZoneCoords]);
 

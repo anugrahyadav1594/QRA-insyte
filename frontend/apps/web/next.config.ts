@@ -10,13 +10,32 @@ const includeMocks =
 const nextConfig: NextConfig = {
   productionBrowserSourceMaps: false,
   transpilePackages: includeMocks
-    ? ['@insyte/api-client', '@insyte/ui', '@insyte/features-tutorial', '@insyte/mocks']
-    : ['@insyte/api-client', '@insyte/ui', '@insyte/features-tutorial'],
+    ? [
+        '@insyte/api-client',
+        '@insyte/chart',
+        '@insyte/ui',
+        '@insyte/features-tutorial',
+        '@insyte/features-assessment',
+        '@insyte/features-profile',
+        '@insyte/features-codex',
+        '@insyte/mocks',
+      ]
+    : [
+        '@insyte/api-client',
+        '@insyte/chart',
+        '@insyte/ui',
+        '@insyte/features-tutorial',
+        '@insyte/features-assessment',
+        '@insyte/features-profile',
+        '@insyte/features-codex',
+      ],
   turbopack: includeMocks
     ? {}
     : {
         resolveAlias: {
           '@insyte/mocks': './src/lib/mocks-disabled.ts',
+          '@/components/dev/DevChartSpikeClient': './src/lib/mocks-disabled.ts',
+          '@/components/dev/DevScreensClient': './src/lib/mocks-disabled.ts',
         },
       },
   webpack: (config) => {
@@ -25,6 +44,8 @@ const nextConfig: NextConfig = {
       config.resolve.alias = {
         ...config.resolve.alias,
         '@insyte/mocks': false,
+        '@/components/dev/DevChartSpikeClient': false,
+        '@/components/dev/DevScreensClient': false,
       };
     }
     return config;

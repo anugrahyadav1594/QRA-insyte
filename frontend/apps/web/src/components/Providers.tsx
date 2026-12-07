@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createInsyteQueryClient } from '@insyte/api-client';
 import { ReconnectBanner } from '@insyte/ui';
+import { AppFooter } from './AppFooter';
 
 export interface ReconnectContextValue {
   reconnectRevision: number;
@@ -91,6 +92,7 @@ export function Providers({
           />
         </div>
         {children}
+        <AppFooter />
       </ReconnectContext.Provider>
     </QueryClientProvider>
   );
