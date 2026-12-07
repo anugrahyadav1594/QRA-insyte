@@ -16,6 +16,7 @@
     "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@insyte/config": "*",
     "@playwright/test": "1.65.2",
     "@testing-library/jest-dom": "8.0.0",

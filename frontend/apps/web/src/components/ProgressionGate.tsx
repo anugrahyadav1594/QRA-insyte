@@ -76,23 +76,24 @@ export function ProgressionGate({ adapter }: { adapter: InsyteApiAdapter }) {
 
       <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
         <div>
-          <dt className="text-slate-500">Tutorial Progress</dt>
+          <dt className="text-slate-700">Tutorial Progress</dt>
           <dd className="font-medium">
             {data.completedStagesCount} / {data.totalStages} stages
           </dd>
         </div>
         <div>
-          <dt className="text-slate-500">XP Balance</dt>
+          <dt className="text-slate-700">XP Balance</dt>
           <dd className="font-medium">{data.xpBalance}</dd>
         </div>
         <div>
-          <dt className="text-slate-500">Best Score</dt>
+          <dt className="text-slate-700">Best Score</dt>
           <dd className="font-medium">{data.bestScore ?? '—'}</dd>
         </div>
         <div>
-          <dt className="text-slate-500">Assessment Gate</dt>
-          <dd className="font-medium">
-            {assessmentUnlocked ? '[UNLOCKED] Eligible' : '[LOCKED] Not eligible'}
+          <dt className="text-slate-700">Assessment Gate</dt>
+          <dd className="inline-flex items-center gap-1 font-medium">
+            <span aria-hidden="true">{assessmentUnlocked ? '✓' : '🔒'}</span>
+            <span>{assessmentUnlocked ? 'Unlocked (Eligible)' : 'Locked (Not eligible)'}</span>
           </dd>
         </div>
       </dl>

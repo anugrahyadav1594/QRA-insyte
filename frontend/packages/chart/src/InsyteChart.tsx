@@ -125,6 +125,7 @@ export function InsyteChart({
       layout: {
         background: { color: '#ffffff' },
         textColor: '#0f172a',
+        attributionLogo: false,
       },
       grid: {
         vertLines: { color: '#e2e8f0' },
@@ -312,11 +313,99 @@ export function InsyteChart({
     }
   };
 
+  const handleZoneHandleKeyDown =
+    (handle: 'low' | 'high') => (e: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onToolModeChange('pan');
+        return;
+      }
+      if (!zone) return;
+
+      const step = e.shiftKey || e.key === 'PageUp' || e.key === 'PageDown' ? 2.0 : 0.5;
+      let delta = 0;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowRight' || e.key === 'PageUp') {
+        delta = step;
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'PageDown') {
+        delta = -step;
+      } else {
+        return;
+      }
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const clamped =
+        handle === 'high'
+          ? clampZoneInterval(zone.low, zone.high + delta, maxZoneWidth, 'high')
+          : clampZoneInterval(zone.low + delta, zone.high, maxZoneWidth, 'low');
+      onZoneChange(clamped);
+    };
+
+  const handleChartKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape' && toolMode === 'draw') {
+      e.preventDefault();
+      onToolModeChange('pan');
+      return;
+    }
+
+    if (visibleCandles.length === 0) return;
+
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      const step = e.shiftKey ? 5 : 1;
+      const currentPos =
+        selectedCandleIndex === null
+          ? 0
+          : visibleCandles.findIndex((c) => c.index === selectedCandleIndex);
+      const basePos = currentPos === -1 ? 0 : currentPos;
+      const nextPos =
+        e.key === 'ArrowRight'
+          ? Math.min(visibleCandles.length - 1, basePos + step)
+          : Math.max(0, basePos - step);
+      const target = visibleCandles[nextPos];
+      if (target) {
+        onSelectCandle(target.index);
+      }
+      return;
+    }
+
+    if (
+      (e.key === 'Enter' || e.key === ' ') &&
+      toolMode === 'draw' &&
+      drawSubMode === 'swing' &&
+      selectedCandleIndex !== null
+    ) {
+      e.preventDefault();
+      const exists = swingMarkers.includes(selectedCandleIndex);
+      const next = exists
+        ? swingMarkers.filter((m) => m !== selectedCandleIndex)
+        : [...swingMarkers, selectedCandleIndex].sort((a, b) => a - b);
+      onSwingMarkersChange(next);
+    }
+  };
+
   const modeButtons: { id: ChartToolMode; label: string }[] = [
     { id: 'pan', label: 'Pan' },
     { id: 'zoom', label: 'Zoom' },
     { id: 'draw', label: 'Draw' },
   ];
+
+  const liveAnnouncement = useMemo(() => {
+    const parts: string[] = [`Tool mode: ${toolMode}.`];
+    if (zone) {
+      parts.push(`Zone low ${zone.low}, high ${zone.high}.`);
+    }
+    if (swingMarkers.length > 0) {
+      parts.push(`Swing markers at candles ${swingMarkers.join(', ')}.`);
+    }
+    if (selectedCandle) {
+      parts.push(
+        `Selected candle ${selectedCandle.index}: open ${selectedCandle.open}, high ${selectedCandle.high}, low ${selectedCandle.low}, close ${selectedCandle.close}.`,
+      );
+    }
+    return parts.join(' ');
+  }, [toolMode, zone, swingMarkers, selectedCandle]);
 
   return (
     <div className="space-y-3" data-testid="insyte-chart-wrapper">
@@ -343,13 +432,14 @@ export function InsyteChart({
               type="button"
               aria-pressed={active}
               onClick={() => onToolModeChange(btn.id)}
-              className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 motion-reduce:transition-none ${
+              className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 motion-reduce:transition-none ${
                 active
                   ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-100'
+                  : 'border-slate-400 bg-white text-slate-900 hover:bg-slate-100'
               }`}
             >
-              {active ? `[ACTIVE] ${btn.label}` : btn.label}
+              {active ? <span aria-hidden="true">●</span> : null}
+              <span>{btn.label}</span>
             </button>
           );
         })}
@@ -395,10 +485,14 @@ export function InsyteChart({
         ) : null}
       </div>
 
-      {/* Chart Canvas + Zone Overlay */}
+      {/* Chart Canvas + Zone Overlay (keyboard-navigable region with text alternative) */}
       <div
         data-testid="chart-surface"
-        className={`relative h-[300px] w-full overflow-hidden rounded-lg border border-slate-300 bg-white lg:h-[440px] ${
+        role="region"
+        tabIndex={0}
+        onKeyDown={handleChartKeyDown}
+        aria-label={`Interactive candlestick chart (${visibleCandles.length} candles). Use Left/Right arrows to step candles, Shift+Arrows for 5 candles, Enter or Space to toggle swing marker in Draw Swing mode, Escape to exit Draw mode.`}
+        className={`relative h-[300px] w-full overflow-hidden rounded-lg border border-slate-400 bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 lg:h-[440px] ${
           toolMode === 'draw' ? 'touch-none overscroll-none' : 'touch-pan-y'
         }`}
       >
@@ -412,30 +506,42 @@ export function InsyteChart({
               top: `${Math.max(0, zoneCoords.top)}px`,
               height: `${Math.max(8, zoneCoords.bottom - zoneCoords.top)}px`,
             }}
-            className="pointer-events-none absolute inset-x-0 border-y-2 border-sky-700 bg-sky-400/20"
+            className="pointer-events-none absolute inset-x-0 border-y-2 border-sky-800 bg-sky-400/20"
           >
             <button
               type="button"
+              role="slider"
               data-testid="zone-handle-high"
-              aria-label={`Drag high zone handle (${zone.high})`}
+              aria-label="High zone handle"
+              aria-valuemin={zone.low}
+              aria-valuemax={Number((zone.low + maxZoneWidth).toFixed(2))}
+              aria-valuenow={zone.high}
+              aria-valuetext={`${zone.high}`}
+              onKeyDown={handleZoneHandleKeyDown('high')}
               onPointerDown={handleZoneHandlePointerDown('high')}
               onPointerMove={handleZoneHandlePointerMove}
               onPointerUp={handleZoneHandlePointerUp}
               onPointerCancel={handleZoneHandlePointerUp}
-              className="pointer-events-auto absolute -top-5 left-4 flex min-h-[44px] min-w-[44px] touch-none items-center justify-center rounded-md border border-sky-800 bg-white px-2 text-xs font-bold text-sky-950 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+              className="pointer-events-auto absolute -top-5 left-4 flex min-h-[44px] min-w-[44px] touch-none items-center justify-center rounded-md border border-sky-800 bg-white px-2 text-xs font-bold text-sky-950 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
             >
               ▲ {zone.high}
             </button>
 
             <button
               type="button"
+              role="slider"
               data-testid="zone-handle-low"
-              aria-label={`Drag low zone handle (${zone.low})`}
+              aria-label="Low zone handle"
+              aria-valuemin={Number((zone.high - maxZoneWidth).toFixed(2))}
+              aria-valuemax={zone.high}
+              aria-valuenow={zone.low}
+              aria-valuetext={`${zone.low}`}
+              onKeyDown={handleZoneHandleKeyDown('low')}
               onPointerDown={handleZoneHandlePointerDown('low')}
               onPointerMove={handleZoneHandlePointerMove}
               onPointerUp={handleZoneHandlePointerUp}
               onPointerCancel={handleZoneHandlePointerUp}
-              className="pointer-events-auto absolute -bottom-5 left-4 flex min-h-[44px] min-w-[44px] touch-none items-center justify-center rounded-md border border-sky-800 bg-white px-2 text-xs font-bold text-sky-950 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+              className="pointer-events-auto absolute -bottom-5 left-4 flex min-h-[44px] min-w-[44px] touch-none items-center justify-center rounded-md border border-sky-800 bg-white px-2 text-xs font-bold text-sky-950 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
             >
               ▼ {zone.low}
             </button>
@@ -443,37 +549,51 @@ export function InsyteChart({
         ) : null}
       </div>
 
+      {/* Live text alternative for screen readers announcing current chart/zone/swing state */}
+      <p data-testid="chart-live-readout" role="status" aria-live="polite" className="sr-only">
+        {liveAnnouncement}
+      </p>
+
       {/* Selected Candle OHLC / Body / Wick Display (display only, no correctness check) */}
       {selectedCandle ? (
         <dl
           data-testid="candle-inspector"
-          className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-900 sm:grid-cols-4"
+          className="grid grid-cols-2 gap-2 rounded-lg border border-slate-300 bg-slate-50 p-3 text-xs text-slate-900 sm:grid-cols-4"
         >
           <div>
-            <dt className="text-slate-600">Candle #{selectedCandle.index}</dt>
-            <dd className="font-semibold">
-              {selectedCandle.close > selectedCandle.open
-                ? '[UP] Bullish'
-                : selectedCandle.close < selectedCandle.open
-                  ? '[DOWN] Bearish'
-                  : '[FLAT] Doji'}
+            <dt className="text-slate-700">Candle #{selectedCandle.index}</dt>
+            <dd className="flex items-center gap-1 font-semibold">
+              <span aria-hidden="true">
+                {selectedCandle.close > selectedCandle.open
+                  ? '▲'
+                  : selectedCandle.close < selectedCandle.open
+                    ? '▼'
+                    : '▬'}
+              </span>
+              <span>
+                {selectedCandle.close > selectedCandle.open
+                  ? 'Bullish'
+                  : selectedCandle.close < selectedCandle.open
+                    ? 'Bearish'
+                    : 'Doji'}
+              </span>
             </dd>
           </div>
           <div>
-            <dt className="text-slate-600">O / H / L / C</dt>
+            <dt className="text-slate-700">O / H / L / C</dt>
             <dd className="font-semibold">
               {selectedCandle.open} / {selectedCandle.high} / {selectedCandle.low} /{' '}
               {selectedCandle.close}
             </dd>
           </div>
           <div>
-            <dt className="text-slate-600">Body</dt>
+            <dt className="text-slate-700">Body</dt>
             <dd className="font-semibold">
               {Math.abs(selectedCandle.close - selectedCandle.open).toFixed(2)}
             </dd>
           </div>
           <div>
-            <dt className="text-slate-600">Upper / Lower Wick</dt>
+            <dt className="text-slate-700">Upper / Lower Wick</dt>
             <dd className="font-semibold">
               {(selectedCandle.high - Math.max(selectedCandle.open, selectedCandle.close)).toFixed(2)}{' '}
               /{' '}

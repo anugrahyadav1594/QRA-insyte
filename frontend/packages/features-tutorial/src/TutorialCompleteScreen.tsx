@@ -66,11 +66,18 @@ export function TutorialCompleteScreen({
       className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-sm"
     >
       <header className="space-y-1">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-700">
           Level 1 Tutorial
         </p>
-        <h1 className="text-2xl font-bold">
-          {assessmentUnlocked ? '[COMPLETE] Tutorial Complete' : 'Tutorial Status'}
+        <h1 className="flex items-center gap-2 text-2xl font-bold">
+          {assessmentUnlocked ? (
+            <>
+              <span aria-hidden="true">✓</span>
+              <span>Tutorial Complete</span>
+            </>
+          ) : (
+            <span>Tutorial Status</span>
+          )}
         </h1>
         <p className="text-sm text-slate-700">
           [PLACEHOLDER-COPY: tutorial completion summary]
@@ -79,11 +86,15 @@ export function TutorialCompleteScreen({
 
       <div
         role="status"
-        className="rounded-lg border border-slate-300 bg-slate-50 p-4 text-sm font-medium text-slate-900"
+        aria-live="polite"
+        className="flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 p-4 text-sm font-medium text-slate-900"
       >
-        {assessmentUnlocked
-          ? '[UNLOCKED] Assessment is unlocked by the server.'
-          : '[LOCKED] Assessment remains locked until the server confirms eligibility.'}
+        <span aria-hidden="true">{assessmentUnlocked ? '✓' : '🔒'}</span>
+        <span>
+          {assessmentUnlocked
+            ? 'Assessment is unlocked by the server.'
+            : 'Assessment remains locked until the server confirms eligibility.'}
+        </span>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 pb-[env(safe-area-inset-bottom)]">

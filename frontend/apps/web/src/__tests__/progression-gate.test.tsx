@@ -58,9 +58,9 @@ describe('ProgressionGate & shared UI states', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(/UNAVAILABLE/i);
+      expect(screen.getByRole('alert')).toHaveTextContent(/State unavailable/i);
     });
-    expect(screen.queryByText(/UNLOCKED/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Unlocked/i)).not.toBeInTheDocument();
   });
 
   it('renders ErrorState and retries when RetryControl is clicked', async () => {

@@ -44,12 +44,12 @@ export const LEVEL_1_OBJECTIVE_COPY = '[PLACEHOLDER-COPY: level 1 objective]';
 
 export const PROGRESSION_STATE_META: Record<
   ProgressionState,
-  { readonly label: string; readonly tag: string }
+  { readonly label: string; readonly icon: string }
 > = {
-  not_started: { label: 'Not Started', tag: '[NEW]' },
-  tutorial_in_progress: { label: 'Tutorial In Progress', tag: '[IN PROGRESS]' },
-  tutorial_completed: { label: 'Tutorial Completed', tag: '[COMPLETE]' },
-  assessment_available: { label: 'Assessment Available', tag: '[READY]' },
-  assessment_in_progress: { label: 'Assessment In Progress', tag: '[ACTIVE]' },
-  graduated: { label: 'Graduated', tag: '[GRADUATED]' },
+  not_started: { label: 'Not Started', icon: '○' },
+  tutorial_in_progress: { label: 'Tutorial In Progress', icon: '◐' },
+  tutorial_completed: { label: 'Tutorial Completed', icon: '✓' },
+  assessment_available: { label: 'Assessment Available', icon: '◆' },
+  assessment_in_progress: { label: 'Assessment In Progress', icon: '▶' },
+  graduated: { label: 'Graduated', icon: '★' },
 };

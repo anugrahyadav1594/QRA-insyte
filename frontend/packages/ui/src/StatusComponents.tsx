@@ -16,7 +16,8 @@ export function RetryControl({
       type="button"
       onClick={onRetry}
       disabled={disabled}
-      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+      aria-busy={disabled}
+      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-800 bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
     >
       <span aria-hidden="true" className="mr-2">
         ↻
@@ -35,11 +36,12 @@ export function LoadingState({ label = 'Loading authoritative state…' }: Loadi
     <div
       role="status"
       aria-live="polite"
-      className="flex min-h-[120px] flex-col items-center justify-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-6 text-slate-800"
+      aria-busy="true"
+      className="flex min-h-[120px] flex-col items-center justify-center gap-3 rounded-lg border border-slate-300 bg-slate-50 p-6 text-slate-900"
     >
       <span
         aria-hidden="true"
-        className="h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-slate-800 motion-reduce:animate-none"
+        className="h-6 w-6 animate-spin rounded-full border-2 border-slate-400 border-t-slate-900 motion-reduce:animate-none"
       />
       <p className="text-sm font-medium">{label}</p>
     </div>
@@ -60,13 +62,17 @@ export function EmptyState({
   return (
     <div
       role="status"
-      className="flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-slate-800"
+      aria-live="polite"
+      className="flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-400 bg-white p-6 text-center text-slate-900"
     >
-      <span aria-hidden="true" className="text-lg font-bold text-slate-500">
-        [EMPTY]
+      <span
+        aria-hidden="true"
+        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-400 text-sm font-bold text-slate-700"
+      >
+        ∅
       </span>
       <h2 className="text-base font-semibold">{title}</h2>
-      <p className="max-w-md text-sm text-slate-600">{description}</p>
+      <p className="max-w-md text-sm text-slate-700">{description}</p>
       {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );
@@ -88,15 +94,18 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-col items-start gap-3 rounded-lg border border-red-300 bg-red-50 p-5 text-red-950"
+      className="flex flex-col items-start gap-3 rounded-lg border border-red-400 bg-red-50 p-5 text-red-950"
     >
       <div className="flex items-center gap-2">
-        <span aria-hidden="true" className="font-bold">
-          [ERROR]
+        <span
+          aria-hidden="true"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-red-700 bg-white text-xs font-bold text-red-900"
+        >
+          !
         </span>
         <h2 className="text-base font-semibold">{title}</h2>
       </div>
-      <p className="text-sm">{message}</p>
+      <p className="text-sm text-red-950">{message}</p>
       {onRetry ? <RetryControl onRetry={onRetry} disabled={retryDisabled} /> : null}
     </div>
   );
@@ -118,15 +127,18 @@ export function UnavailableState({
   return (
     <div
       role="alert"
-      className="flex flex-col items-start gap-3 rounded-lg border border-amber-400 bg-amber-50 p-5 text-amber-950"
+      className="flex flex-col items-start gap-3 rounded-lg border border-amber-500 bg-amber-50 p-5 text-amber-950"
     >
       <div className="flex items-center gap-2">
-        <span aria-hidden="true" className="font-bold">
-          [UNAVAILABLE]
+        <span
+          aria-hidden="true"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-amber-800 bg-white text-xs font-bold text-amber-950"
+        >
+          ⚠
         </span>
         <h2 className="text-base font-semibold">{title}</h2>
       </div>
-      <p className="text-sm">{message}</p>
+      <p className="text-sm text-amber-950">{message}</p>
       {onRetry ? <RetryControl onRetry={onRetry} disabled={retryDisabled} /> : null}
     </div>
   );
@@ -157,11 +169,14 @@ export function ReconnectBanner({
     <div
       role="status"
       aria-live="assertive"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-sky-400 bg-sky-50 px-4 py-3 text-sky-950"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-sky-600 bg-sky-50 px-4 py-3 text-sky-950"
     >
       <div className="flex items-center gap-2 text-sm font-medium">
-        <span aria-hidden="true" className="font-bold">
-          [SYNC]
+        <span
+          aria-hidden="true"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-sky-800 bg-white text-xs font-bold text-sky-950"
+        >
+          ⇄
         </span>
         <span>{refreshedNotice && !visible ? refreshedMessage : message}</span>
       </div>
@@ -177,7 +192,8 @@ export function ReconnectBanner({
           <button
             type="button"
             onClick={onDismiss}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-sky-700 bg-white px-3 py-2 text-sm font-medium text-sky-950 transition-colors hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 motion-reduce:transition-none"
+            aria-label="Dismiss server refresh notice"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-sky-800 bg-white px-3 py-2 text-sm font-semibold text-sky-950 transition-colors hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 motion-reduce:transition-none"
           >
             Dismiss
           </button>

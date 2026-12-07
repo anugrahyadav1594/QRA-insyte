@@ -11,9 +11,9 @@ test.describe('Stage 3 Chart Touch-Emulation Spike', () => {
     await expect(page.getByText(/SYNTHETIC-DEV-ONLY/i)).toBeVisible();
 
     // Reversible tool mode switching
-    const drawBtn = page.getByRole('button', { name: /Draw/i });
+    const drawBtn = page.getByRole('button', { name: /^Draw$/i });
     await drawBtn.click();
-    await expect(page.getByRole('button', { name: /\[ACTIVE\] Draw/i })).toBeVisible();
+    await expect(drawBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('button', { name: /Exit Draw Mode/i })).toBeVisible();
 
     // Verify >= 44x44 touch hit areas on zone handles
@@ -56,6 +56,6 @@ test.describe('Stage 3 Chart Touch-Emulation Spike', () => {
 
     // Exit draw mode back to Pan
     await page.getByRole('button', { name: /Exit Draw Mode/i }).click();
-    await expect(page.getByRole('button', { name: /\[ACTIVE\] Pan/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Pan$/i })).toHaveAttribute('aria-pressed', 'true');
   });
 });

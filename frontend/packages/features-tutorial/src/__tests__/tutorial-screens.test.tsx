@@ -127,7 +127,7 @@ describe('Level1EntryScreen', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(/UNAVAILABLE/i);
+      expect(screen.getByRole('alert')).toHaveTextContent(/State unavailable/i);
     });
   });
 });
@@ -154,9 +154,9 @@ describe('TutorialCompleteScreen (direct URL state matrix)', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText(/\[LOCKED\] Assessment remains locked/i)).toBeInTheDocument();
+        expect(screen.getByText(/Assessment remains locked/i)).toBeInTheDocument();
       });
-      expect(screen.queryByText(/\[UNLOCKED\]/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Assessment is unlocked/i)).not.toBeInTheDocument();
       unmount();
 
       if (state === 'assessment_available' || state === 'graduated') {
@@ -182,7 +182,7 @@ describe('TutorialCompleteScreen (direct URL state matrix)', () => {
         );
 
         await waitFor(() => {
-          expect(screen.getByText(/\[UNLOCKED\] Assessment is unlocked/i)).toBeInTheDocument();
+          expect(screen.getByText(/Assessment is unlocked/i)).toBeInTheDocument();
         });
       }
     },
@@ -205,9 +205,9 @@ describe('TutorialCompleteScreen (direct URL state matrix)', () => {
     renderWithQuery(<TutorialCompleteScreen adapter={adapter} onBackToEntry={vi.fn()} />);
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(/UNAVAILABLE/i);
+      expect(screen.getByRole('alert')).toHaveTextContent(/State unavailable/i);
     });
-    expect(screen.queryByText(/\[UNLOCKED\]/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Assessment is unlocked/i)).not.toBeInTheDocument();
   });
 });
 
@@ -252,7 +252,7 @@ describe('TutorialShell (direct URL state matrix & orientation)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(/UNAVAILABLE/i);
+      expect(screen.getByRole('alert')).toHaveTextContent(/State unavailable/i);
     });
   });
   it('does not unmount chart-slot or lose in-memory draft state across orientation changes', async () => {

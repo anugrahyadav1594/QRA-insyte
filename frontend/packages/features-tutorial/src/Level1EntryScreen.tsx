@@ -82,7 +82,7 @@ export function Level1EntryScreen({
     >
       <header className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-700">
             Educational Simulation • Level 1
           </p>
           <h1 className="text-2xl font-bold tracking-tight">Level 1 — Chart Foundations</h1>
@@ -91,13 +91,14 @@ export function Level1EntryScreen({
 
         <div className="flex flex-col items-start gap-2 sm:items-end">
           <span
+            role="status"
             aria-label={`Current progression state: ${meta.label}`}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-900"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-400 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-900"
           >
-            <span aria-hidden="true">{meta.tag}</span>
+            <span aria-hidden="true">{meta.icon}</span>
             <span>{meta.label}</span>
           </span>
-          <p className="text-xs font-medium text-slate-600">
+          <p className="text-xs font-medium text-slate-700">
             Estimated time: {LEVEL_1_ESTIMATE} (no timer)
           </p>
         </div>
@@ -111,11 +112,11 @@ export function Level1EntryScreen({
               key={stage.number}
               className="rounded-lg border border-slate-200 bg-slate-50 p-3.5"
             >
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
                 <span>Stage {stage.number}</span>
               </div>
               <h3 className="mt-1 text-sm font-semibold text-slate-900">{stage.title}</h3>
-              <p className="mt-1 text-xs text-slate-600">{stage.placeholderSummary}</p>
+              <p className="mt-1 text-xs text-slate-700">{stage.placeholderSummary}</p>
             </li>
           ))}
         </ol>
@@ -123,23 +124,24 @@ export function Level1EntryScreen({
 
       <dl className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-4">
         <div>
-          <dt className="text-xs text-slate-600">Tutorial Progress</dt>
+          <dt className="text-xs text-slate-700">Tutorial Progress</dt>
           <dd className="font-semibold">
             {data.completedStagesCount} / {data.totalStages} stages
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-slate-600">XP Balance</dt>
+          <dt className="text-xs text-slate-700">XP Balance</dt>
           <dd className="font-semibold">{data.xpBalance}</dd>
         </div>
         <div>
-          <dt className="text-xs text-slate-600">Best Score</dt>
+          <dt className="text-xs text-slate-700">Best Score</dt>
           <dd className="font-semibold">{data.bestScore ?? '—'}</dd>
         </div>
         <div>
-          <dt className="text-xs text-slate-600">Assessment</dt>
-          <dd className="font-semibold">
-            {assessmentUnlocked ? '[UNLOCKED] Eligible' : '[LOCKED] Locked'}
+          <dt className="text-xs text-slate-700">Assessment</dt>
+          <dd className="inline-flex items-center gap-1 font-semibold">
+            <span aria-hidden="true">{assessmentUnlocked ? '✓' : '🔒'}</span>
+            <span>{assessmentUnlocked ? 'Unlocked (Eligible)' : 'Locked'}</span>
           </dd>
         </div>
       </dl>
@@ -170,9 +172,10 @@ export function Level1EntryScreen({
           <button
             type="button"
             onClick={onOpenAssessment}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-emerald-700 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-950 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 motion-reduce:transition-none"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-md border border-emerald-800 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-950 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2 motion-reduce:transition-none"
           >
-            [UNLOCKED] Enter Assessment
+            <span aria-hidden="true">✓</span>
+            <span>Enter Assessment</span>
           </button>
         ) : null}
       </footer>
