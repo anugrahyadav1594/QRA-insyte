@@ -6,9 +6,13 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@insyte/api-client': path.resolve(__dirname, 'packages/api-client/src/index.ts'),
-      '@insyte/ui': path.resolve(__dirname, 'packages/ui/src/index.ts'),
-      '@insyte/mocks': path.resolve(__dirname, 'packages/mocks/src/index.ts'),
+      '@insyte/api-client': path.resolve(import.meta.dirname, 'packages/api-client/src/index.ts'),
+      '@insyte/features-tutorial': path.resolve(
+        import.meta.dirname,
+        'packages/features-tutorial/src/index.ts',
+      ),
+      '@insyte/ui': path.resolve(import.meta.dirname, 'packages/ui/src/index.ts'),
+      '@insyte/mocks': path.resolve(import.meta.dirname, 'packages/mocks/src/index.ts'),
     },
   },
   test: {

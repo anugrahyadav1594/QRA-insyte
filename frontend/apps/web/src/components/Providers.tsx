@@ -1,9 +1,19 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { createInsyteQueryClient, QUERY_KEYS } from '@insyte/api-client';
+import { createInsyteQueryClient } from '@insyte/api-client';
 import { ReconnectBanner } from '@insyte/ui';
+
+/**
+ * Tracks authoritative server-refresh cycles so unsubmitted local drafts
+ * can be replaced when reconnect refreshes state from the server.
+ */
+const ReconnectRevisionContext = createContext<number>(0);
+
+export function useReconnectRevision(): number {
+  return useContext(ReconnectRevisionContext);
+}
 
 export function Providers({
   children,
@@ -15,18 +25,28 @@ export function Providers({
   const [queryClient] = useState(() => createInsyteQueryClient());
   const [needsSync, setNeedsSync] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [refreshedNotice, setRefreshedNotice] = useState(false);
+  const [reconnectRevision, setReconnectRevision] = useState(0);
 
   useEffect(() => {
-    const handleOffline = () => setNeedsSync(true);
-    const handleOnline = async () => {
-      setNeedsSync(true);
+    const refreshFromServer = async () => {
       setSyncing(true);
       try {
-        await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.progression });
+        await queryClient.invalidateQueries();
         setNeedsSync(false);
+        setRefreshedNotice(true);
+        setReconnectRevision((prev) => prev + 1);
       } finally {
         setSyncing(false);
       }
+    };
+
+    const handleOffline = () => {
+      setNeedsSync(true);
+      setRefreshedNotice(false);
+    };
+    const handleOnline = () => {
+      void refreshFromServer();
     };
 
     window.addEventListener('offline', handleOffline);
@@ -42,6 +62,8 @@ export function Providers({
     try {
       await queryClient.invalidateQueries();
       setNeedsSync(false);
+      setRefreshedNotice(true);
+      setReconnectRevision((prev) => prev + 1);
     } finally {
       setSyncing(false);
     }
@@ -49,24 +71,28 @@ export function Providers({
 
   return (
     <QueryClientProvider client={queryClient}>
-      {process.env.NODE_ENV !== 'production' &&
-      process.env.INSYTE_USER_TEST !== 'true' &&
-      isProvisionalMock ? (
-        <div
-          role="status"
-          className="border-b border-amber-400 bg-amber-100 px-4 py-2 text-center text-xs font-semibold text-amber-950"
-        >
-          PROVISIONAL MOCK MODE — Responses are simulated; not backend authoritative.
+      <ReconnectRevisionContext.Provider value={reconnectRevision}>
+        {process.env.NODE_ENV === 'development' &&
+        process.env.NEXT_PUBLIC_USE_MOCKS === 'true' &&
+        isProvisionalMock ? (
+          <div
+            role="status"
+            className="border-b border-amber-400 bg-amber-100 px-4 py-2 text-center text-xs font-semibold text-amber-950"
+          >
+            PROVISIONAL MOCK MODE — Responses are simulated; not backend authoritative.
+          </div>
+        ) : null}
+        <div className="mx-auto max-w-6xl px-4 pt-3">
+          <ReconnectBanner
+            visible={needsSync}
+            refreshedNotice={refreshedNotice}
+            onReconnect={handleManualSync}
+            onDismiss={() => setRefreshedNotice(false)}
+            reconnecting={syncing}
+          />
         </div>
-      ) : null}
-      <div className="mx-auto max-w-5xl px-4 pt-3">
-        <ReconnectBanner
-          visible={needsSync}
-          onReconnect={handleManualSync}
-          reconnecting={syncing}
-        />
-      </div>
-      {children}
+        {children}
+      </ReconnectRevisionContext.Provider>
     </QueryClientProvider>
   );
 }

@@ -7,5 +7,6 @@ node_modules/
 .env.*.local
 /frontend/apps/web/.next/
 /frontend/apps/web/out/
+/frontend/apps/web/next-env.d.ts
 /frontend/**/dist/
 /frontend/**/coverage/

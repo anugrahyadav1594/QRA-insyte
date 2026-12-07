@@ -1,24 +1,30 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-const nextDir = path.resolve(process.cwd(), 'apps/web/.next');
-const staticDir = path.join(nextDir, 'static');
-
-if (!fs.existsSync(nextDir)) {
-  console.error('Production build directory apps/web/.next does not exist. Run build first.');
-  process.exit(1);
-}
-
-const FORBIDDEN_MARKERS = [
+export const MOCK_IDENTIFIERS = [
   'PROVISIONAL MOCK',
+  'PROVISIONAL_MOCK_LABEL',
   'createProvisionalMockAdapter',
   '@insyte/mocks',
-  'futureCandles',
-  'answerKey',
-  'correctAnswer',
-  'expectedAnswers',
-  'rubricAnswer',
+  'provisional-attempt-1',
+  'provisional mock',
 ];
+
+export const LEAKAGE_GUARD_KEYS = [
+  'futureCandles',
+  'future_candles',
+  'answerKey',
+  'answer_key',
+  'correctAnswer',
+  'correct_answer',
+  'expectedAnswers',
+  'expected_answers',
+  'rubricAnswer',
+  'rubric_answer',
+];
+
+export const FORBIDDEN_MARKERS = [...MOCK_IDENTIFIERS, ...LEAKAGE_GUARD_KEYS];
 
 function walk(dir) {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -34,25 +40,44 @@ function walk(dir) {
   return files;
 }
 
-const staticFiles = fs.existsSync(staticDir) ? walk(staticDir) : [];
-const clientMaps = staticFiles.filter((f) => f.endsWith('.map'));
+export function verifyProdBundle(nextDir) {
+  const staticDir = path.join(nextDir, 'static');
+  if (!fs.existsSync(nextDir)) {
+    throw new Error(`Production build directory does not exist: ${nextDir}`);
+  }
 
-if (clientMaps.length > 0) {
-  console.error('Source maps found in client static bundle:', clientMaps);
-  process.exit(1);
-}
+  const staticFiles = fs.existsSync(staticDir) ? walk(staticDir) : [];
+  const clientMaps = staticFiles.filter((f) => f.endsWith('.map'));
 
-const jsFiles = staticFiles.filter((f) => f.endsWith('.js'));
-for (const file of jsFiles) {
-  const content = fs.readFileSync(file, 'utf8');
-  for (const marker of FORBIDDEN_MARKERS) {
-    if (content.includes(marker)) {
-      console.error(`Forbidden marker "${marker}" found in production bundle: ${file}`);
-      process.exit(1);
+  if (clientMaps.length > 0) {
+    throw new Error(`Source maps found in client static bundle: ${clientMaps.join(', ')}`);
+  }
+
+  const jsFiles = staticFiles.filter((f) => f.endsWith('.js'));
+  for (const file of jsFiles) {
+    const content = fs.readFileSync(file, 'utf8');
+    for (const marker of FORBIDDEN_MARKERS) {
+      if (content.includes(marker)) {
+        throw new Error(`Forbidden marker "${marker}" found in production bundle: ${file}`);
+      }
     }
   }
+
+  return { checkedFiles: jsFiles.length };
 }
 
-console.log(
-  `Verified ${jsFiles.length} client JS files in apps/web/.next/static: 0 source maps, 0 mock/answer-key markers.`,
-);
+const isDirectRun =
+  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isDirectRun) {
+  const defaultNextDir = path.resolve(process.cwd(), 'apps/web/.next');
+  try {
+    const result = verifyProdBundle(defaultNextDir);
+    console.log(
+      `Verified ${result.checkedFiles} client JS files in ${defaultNextDir}/static: 0 source maps, 0 mock/answer-key markers.`,
+    );
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  }
+}

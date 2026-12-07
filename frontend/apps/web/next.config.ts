@@ -1,22 +1,26 @@
 import type { NextConfig } from 'next';
 
-const isProdOrUserTest =
-  process.env.NODE_ENV === 'production' || process.env.INSYTE_USER_TEST === 'true';
+/**
+ * Mock exclusion defaults to ON.
+ * Mocks are ONLY included when NODE_ENV === 'development' AND NEXT_PUBLIC_USE_MOCKS === 'true'.
+ */
+const includeMocks =
+  process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_USE_MOCKS === 'true';
 
 const nextConfig: NextConfig = {
   productionBrowserSourceMaps: false,
-  transpilePackages: isProdOrUserTest
-    ? ['@insyte/api-client', '@insyte/ui']
-    : ['@insyte/api-client', '@insyte/ui', '@insyte/mocks'],
-  turbopack: isProdOrUserTest
-    ? {
+  transpilePackages: includeMocks
+    ? ['@insyte/api-client', '@insyte/ui', '@insyte/features-tutorial', '@insyte/mocks']
+    : ['@insyte/api-client', '@insyte/ui', '@insyte/features-tutorial'],
+  turbopack: includeMocks
+    ? {}
+    : {
         resolveAlias: {
           '@insyte/mocks': './src/lib/mocks-disabled.ts',
         },
-      }
-    : {},
+      },
   webpack: (config) => {
-    if (isProdOrUserTest) {
+    if (!includeMocks) {
       config.resolve = config.resolve ?? {};
       config.resolve.alias = {
         ...config.resolve.alias,

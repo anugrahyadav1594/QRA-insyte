@@ -5,6 +5,19 @@
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
-  "scripts": { "typecheck": "tsc --noEmit" },
-  "dependencies": { "@insyte/api-client": "*", "@insyte/ui": "*" }
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@insyte/api-client": "*",
+    "@insyte/ui": "*",
+    "@tanstack/react-query": "5.108.6"
+  },
+  "devDependencies": {
+    "react": "19.3.1",
+    "typescript": "5.9.3"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  }
 }

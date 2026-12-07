@@ -6,8 +6,7 @@ export function getApiAdapter(): InsyteApiAdapter {
   if (cachedAdapter) return cachedAdapter;
 
   if (
-    process.env.NODE_ENV !== 'production' &&
-    process.env.INSYTE_USER_TEST !== 'true' &&
+    process.env.NODE_ENV === 'development' &&
     process.env.NEXT_PUBLIC_USE_MOCKS === 'true'
   ) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports

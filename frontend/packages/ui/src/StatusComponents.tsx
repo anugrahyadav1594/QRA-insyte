@@ -134,18 +134,24 @@ export function UnavailableState({
 
 export interface ReconnectBannerProps {
   visible: boolean;
+  refreshedNotice?: boolean;
   message?: string;
+  refreshedMessage?: string;
   onReconnect: () => void;
+  onDismiss?: () => void;
   reconnecting?: boolean;
 }
 
 export function ReconnectBanner({
   visible,
-  message = 'Connection interrupted or state changed on server. Refreshing authoritative state.',
+  refreshedNotice = false,
+  message = 'Connection interrupted. Syncing authoritative state from server.',
+  refreshedMessage = 'Screen was refreshed from the server.',
   onReconnect,
+  onDismiss,
   reconnecting = false,
 }: ReconnectBannerProps) {
-  if (!visible) return null;
+  if (!visible && !refreshedNotice) return null;
 
   return (
     <div
@@ -157,13 +163,26 @@ export function ReconnectBanner({
         <span aria-hidden="true" className="font-bold">
           [SYNC]
         </span>
-        <span>{message}</span>
+        <span>{refreshedNotice && !visible ? refreshedMessage : message}</span>
       </div>
-      <RetryControl
-        onRetry={onReconnect}
-        disabled={reconnecting}
-        label={reconnecting ? 'Syncing…' : 'Sync now'}
-      />
+      <div className="flex items-center gap-2">
+        {visible ? (
+          <RetryControl
+            onRetry={onReconnect}
+            disabled={reconnecting}
+            label={reconnecting ? 'Syncing…' : 'Sync now'}
+          />
+        ) : null}
+        {refreshedNotice && onDismiss ? (
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-sky-700 bg-white px-3 py-2 text-sm font-medium text-sky-950 transition-colors hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 motion-reduce:transition-none"
+          >
+            Dismiss
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

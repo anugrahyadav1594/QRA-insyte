@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@insyte/api-client": "*",
+    "@insyte/features-tutorial": "*",
     "@insyte/mocks": "*",
     "@insyte/ui": "*",
     "@tanstack/react-query": "5.108.6",
