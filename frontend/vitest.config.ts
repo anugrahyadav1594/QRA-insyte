@@ -1,0 +1,21 @@
+import path from 'node:path';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  plugins: [react()],
+  resolve: {
+    alias: {
+      '@insyte/api-client': path.resolve(__dirname, 'packages/api-client/src/index.ts'),
+      '@insyte/ui': path.resolve(__dirname, 'packages/ui/src/index.ts'),
+      '@insyte/mocks': path.resolve(__dirname, 'packages/mocks/src/index.ts'),
+    },
+  },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: ['./packages/config/vitest.setup.ts'],
+    include: ['**/*.test.ts', '**/*.test.tsx'],
+    exclude: ['**/node_modules/**', '**/.next/**'],
+  },
+});

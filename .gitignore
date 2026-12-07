@@ -1,0 +1,11 @@
+# Root .gitignore for QRA-insyte
+node_modules/
+.DS_Store
+*.log
+.env
+.env.local
+.env.*.local
+/frontend/apps/web/.next/
+/frontend/apps/web/out/
+/frontend/**/dist/
+/frontend/**/coverage/

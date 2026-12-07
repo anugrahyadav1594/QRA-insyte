@@ -1,0 +1,41 @@
+{
+  "name": "@insyte/frontend",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@insyte/web",
+    "build": "npm run build --workspace=@insyte/web",
+    "build:verify": "npm run build && node scripts/verify-prod-bundle.mjs",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "generate:api": "npm run generate --workspace=@insyte/api-client",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@insyte/config": "*",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.14",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@typescript-eslint/eslint-plugin": "8.74.0",
+    "@typescript-eslint/parser": "8.74.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.0",
+    "eslint-plugin-import": "2.32.0",
+    "jsdom": "31.0.1",
+    "prettier": "3.10.2",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  }
+}
