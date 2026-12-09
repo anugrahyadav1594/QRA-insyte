@@ -105,5 +105,12 @@ tests use INSYTE_RUN_DB_TESTS=1 and a random isolated schema, including concurre
 profile creation on separate connections. Provider tests exercise signature,
 claims, key rotation, network failure, unsafe identities and protected routing.
 
-These checks do not replace a live Supabase test-account sign-in. That remains
-a separate verification step requiring a dedicated user access token.
+Live authentication verification is complete, confirmed by the project owner
+on December 9, 2026, using a real Supabase account through Swagger.
+
+| Live check | Status |
+| --- | --- |
+| Authenticated GET /api/v1/auth/me through Swagger | Verified by the project owner. Returned HTTP 200 with the internal user UUID. |
+| Internal profile creation and identity mapping | Verified by the project owner in the private insyte schema. The profile contained the correct authentication issuer and subject. |
+| Repeated authenticated Swagger requests reuse the same profile without duplicates | Verified by the project owner. Repeated requests returned HTTP 200 with the same internal user UUID, and no duplicate profile was created in Supabase. |
+| Unauthenticated requests return HTTP 401 | Verified by the project owner. Requests without authentication returned HTTP 401. |
