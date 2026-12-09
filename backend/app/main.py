@@ -5,6 +5,8 @@ from fastapi import FastAPI
 from sqlalchemy.orm import sessionmaker
 
 from app.api.health import router as health_router
+from app.api.auth import router as auth_router
+from app.auth import SupabaseTokenVerifier
 from app.config import Settings
 from app.db import create_database_engine
 
@@ -22,5 +24,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             engine.dispose()
 
     app = FastAPI(title="Insyte API", version="0.1.0", lifespan=lifespan)
+    app.state.token_verifier = SupabaseTokenVerifier(settings)
     app.include_router(health_router)
+    app.include_router(auth_router)
     return app

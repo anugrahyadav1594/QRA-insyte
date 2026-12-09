@@ -4,6 +4,7 @@ from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.dialects.postgresql import insert
 
 from app.models import (
     AssessmentAttempt, AttemptCase, CodexUnlock, LevelProgress, ReplaySession,
@@ -14,6 +15,16 @@ Record = (
     UserProfile | LevelProgress | ReplaySession | AssessmentAttempt | AttemptCase
     | Submission | XPTransaction | CodexUnlock | Scenario | ScenarioVersion
 )
+
+
+def ensure_identity_profile(session: Session, issuer: str, subject: UUID) -> UUID:
+    session.execute(
+        insert(UserProfile).values(auth_issuer=issuer, auth_subject=subject)
+        .on_conflict_do_nothing(constraint="uq_user_auth_identity")
+    )
+    return session.scalars(select(UserProfile.id).where(
+        UserProfile.auth_issuer == issuer, UserProfile.auth_subject == subject
+    )).one()
 
 
 def store(session: Session, record: Record) -> None:

@@ -67,7 +67,7 @@ If the database probe fails, check the PostgreSQL service, the configured host a
 .\.venv\Scripts\python.exe -m alembic current
 ```
 
-The basic tests substitute database sessions. For a live database check, use `GET /health/db`. After setup, `alembic current` should report revision `0002` at head.
+The basic tests substitute database sessions. For a live database check, use `GET /health/db`. After setup, `alembic current` should report revision `0003` at head.
 
 Application models and repository operations are in `app/models.py` and
 `app/repositories.py`. See [the storage design](STORAGE.md) for table relationships,
@@ -76,5 +76,8 @@ database guarantees, future service responsibilities, and isolated PostgreSQL te
 To run all tests against a temporary isolated schema, set
 `$env:INSYTE_RUN_DB_TESTS = '1'` before running pytest. The default test run skips
 database integration tests. Migration downgrade is blocked to protect stored data.
+
+See [AUTH.md](AUTH.md) for Supabase configuration, the protected
+`GET /api/v1/auth/me` endpoint, ownership dependencies and standalone Swagger testing.
 
 When adding models, import them in `migrations/env.py` so Alembic sees their metadata. Run `python -m alembic revision --autogenerate -m "describe the change"` using the virtual environment, review the revision, then run `python -m alembic upgrade head`.

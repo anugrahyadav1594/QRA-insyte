@@ -72,7 +72,7 @@ def test_migrated_structure_matches_models(storage_engine):
         inspector = inspect(conn)
         expected = {table.name for table in Base.metadata.tables.values()}
         assert set(inspector.get_table_names(schema=schema)) == expected | {"alembic_version"}
-        assert conn.scalar(text(f'SELECT version_num FROM "{schema}".alembic_version')) == "0002"
+        assert conn.scalar(text(f'SELECT version_num FROM "{schema}".alembic_version')) == "0003"
         for table in Base.metadata.tables.values():
             assert {c["name"] for c in inspector.get_columns(table.name, schema)} == set(table.columns.keys())
             assert len(inspector.get_foreign_keys(table.name, schema)) == len(table.foreign_key_constraints)

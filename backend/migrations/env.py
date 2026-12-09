@@ -7,7 +7,7 @@ from app.db import Base, create_database_engine
 from app import models  # Register application metadata for autogeneration.
 
 if context.config.config_file_name is not None:
-    fileConfig(context.config.config_file_name)
+    fileConfig(context.config.config_file_name, disable_existing_loggers=False)
 
 settings = Settings()
 target_metadata = Base.metadata

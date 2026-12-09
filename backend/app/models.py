@@ -23,7 +23,13 @@ class Record:
 
 class UserProfile(Record, Base):
     __tablename__ = "user_profiles"
-    __table_args__ = {"schema": SCHEMA}
+    __table_args__ = (
+        UniqueConstraint("auth_issuer", "auth_subject", name="uq_user_auth_identity"),
+        CheckConstraint("(auth_issuer IS NULL) = (auth_subject IS NULL)", name="ck_user_auth_identity"),
+        {"schema": SCHEMA},
+    )
+    auth_issuer: Mapped[str | None] = mapped_column(String(512))
+    auth_subject: Mapped[UUID | None]
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

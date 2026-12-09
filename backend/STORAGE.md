@@ -9,7 +9,7 @@ access restrictions. Its SQL is frozen in the adjacent `.sql` file.
 
 | Table | Stored information and links |
 | --- | --- |
-| user_profiles | Internal UUID and timestamps. |
+| user_profiles | Internal UUID, timestamps, and the optional unique issuer/subject mapping added by migration 0003. |
 | level_progress | One user/level record, completed stage numbers, current stage, progression state, best score, completion and graduation timestamps. |
 | replay_sessions | User/level ownership, tutorial content version, optional scenario version, stage, checkpoint, revealed candle index, status and timestamps. |
 | assessment_attempts | User/level ownership, scenario-set version, status, score, hints, nullable pass result and three separate calculation flags, lifecycle timestamps. |
@@ -84,8 +84,8 @@ with session.begin():
 Lock the user, then progress, then attempt consistently when implementing award
 services. Unique constraints handle duplicate races, but callers still need
 retry/idempotency handling and must compare repeated request payloads.
-Repository access takes a user ID for owned records, while authentication and
-authorization of that ID remain future work.
+Repository access takes a user ID for owned records. Authentication and
+authorization dependencies supply that verified ID as documented in AUTH.md.
 
 ## Privacy
 
