@@ -119,7 +119,8 @@ test account's access token.
 
 ### Live verification results
 
-Verified through Swagger with a real Supabase authenticated account:
+Live Level 1 progression verification is complete. The protected endpoints were
+tested through Swagger with a real Supabase authenticated account.
 
 - GET /api/v1/level1/progression returned HTTP 200 and initially showed `not_started`.
 - POST /api/v1/level1/tutorial/start returned HTTP 200 and changed the state to
@@ -128,10 +129,9 @@ Verified through Swagger with a real Supabase authenticated account:
   the account with `level_id = 1`, `current_stage = 1`, an empty `completed_stages`
   array and `tutorial_completed = false`.
 
-Manual Swagger checks still pending: repeat POST to verify that resuming preserves
-the saved state, clear authorization to verify HTTP 401, and send a
-backend-controlled field in the POST body to verify HTTP 422. These cases are
-covered by automated tests.
+- Repeated POST /api/v1/level1/tutorial/start requests preserved existing progress.
+- Invalid progression payloads returned HTTP 422.
+- Unauthenticated requests returned HTTP 401.
 
 Assessment remains locked until future checkpoint processing completes the
 tutorial. Controlled tests exercise internal completion without a production
