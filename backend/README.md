@@ -85,4 +85,7 @@ Level 1 progression is available through protected GET
 See [PROGRESSION.md](PROGRESSION.md) for state transitions, trusted internal
 completion, transaction rules and independent Swagger checks.
 
+See [SCENARIO_CATALOG.md](SCENARIO_CATALOG.md) for the internal historical scenario
+catalog, local JSON ingestion, approval and safe integration with future services.
+
 When adding models, import them in `migrations/env.py` so Alembic sees their metadata. Run `python -m alembic revision --autogenerate -m "describe the change"` using the virtual environment, review the revision, then run `python -m alembic upgrade head`.

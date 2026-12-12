@@ -96,12 +96,53 @@ def list_unlocks(session: Session, user_id: UUID) -> list[CodexUnlock]:
     return list(session.scalars(select(CodexUnlock).where(CodexUnlock.user_id == user_id).order_by(CodexUnlock.created_at)))
 
 
-def get_scenario(session: Session, scenario_id: UUID) -> Scenario | None:
+def get_scenario(session: Session, scenario_id: UUID, *, for_update: bool = False) -> Scenario | None:
+    if for_update:
+        return session.scalar(select(Scenario).where(Scenario.id == scenario_id).with_for_update())
     return session.get(Scenario, scenario_id)
 
 
-def get_scenario_version(session: Session, scenario_id: UUID, version: int) -> ScenarioVersion | None:
+def get_scenario_version(
+    session: Session, scenario_id: UUID, version: int, *, for_update: bool = False,
+) -> ScenarioVersion | None:
     """Returns private content, including answers. Never serialize directly to clients."""
-    return session.scalar(select(ScenarioVersion).where(
+    query = select(ScenarioVersion).where(
         ScenarioVersion.scenario_id == scenario_id, ScenarioVersion.version == version
-    ))
+    )
+    if for_update:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    return session.scalar(query)
+
+
+def next_scenario_version(session: Session, scenario_id: UUID) -> int:
+    return session.scalar(select(func.coalesce(func.max(ScenarioVersion.version), 0) + 1)
+                          .where(ScenarioVersion.scenario_id == scenario_id))
+
+
+def catalog_candidates(session: Session, *, approval: dict, tags: tuple[str, ...], metadata: dict,
+                       excluded: frozenset[UUID], only: frozenset[UUID] | None, limit: int):
+    version = ScenarioVersion
+    filters = {"catalog_approval": approval, "metadata": metadata}
+    rank = func.row_number().over(partition_by=version.scenario_id, order_by=version.version.desc())
+    query = select(version.scenario_id, version.id, version.version, rank.label("rank")).where(
+        version.status == "published", version.validation_status == "validated",
+        version.usage_rights_status == "approved", version.provenance.contains(filters),
+        version.scenario_id.not_in(excluded),
+    )
+    if tags:
+        query = query.where(version.tags.contains(list(tags)))
+    if only is not None:
+        query = query.where(version.scenario_id.in_(only))
+    ranked = query.subquery()
+    return session.execute(select(ranked.c.scenario_id, ranked.c.id, ranked.c.version)
+                           .where(ranked.c.rank == 1).order_by(ranked.c.scenario_id).limit(limit)).all()
+
+
+def owned_replay_window(session: Session, user_id: UUID, replay_id: UUID):
+    version = ScenarioVersion
+    return session.execute(select(
+        ReplaySession.revealed_candle_index, version.candles, version.provenance,
+        version.status, version.validation_status, version.usage_rights_status,
+    ).join(version, ReplaySession.scenario_version_id == version.id).where(
+        ReplaySession.id == replay_id, ReplaySession.user_id == user_id,
+    )).one_or_none()
