@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import (
     Boolean, CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint,
-    Integer, Numeric, String, UniqueConstraint, func, text,
+    Index, Integer, Numeric, String, UniqueConstraint, func, text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -81,7 +81,7 @@ class ScenarioVersion(Record, Base):
         CheckConstraint("usage_rights_status IN ('pending','approved','rejected')", name="ck_version_rights"),
         CheckConstraint("jsonb_typeof(candles) = 'array'", name="ck_version_candles"),
         CheckConstraint("jsonb_typeof(provenance) = 'object' AND jsonb_typeof(answer_key) = 'object' AND jsonb_typeof(grading_config) = 'object'", name="ck_version_objects"),
-        CheckConstraint("status <> 'published' OR (published_at IS NOT NULL AND validation_status = 'validated' AND usage_rights_status = 'approved' AND jsonb_array_length(candles) > 0 AND answer_key <> '{}'::jsonb AND grading_config <> '{}'::jsonb)", name="ck_version_publishable"),
+        CheckConstraint("status <> 'published' OR (published_at IS NOT NULL AND validation_status = 'validated' AND usage_rights_status = 'approved' AND jsonb_array_length(candles) > 0 AND (COALESCE(provenance->'catalog_approval'->'uses' = '[\"tutorial\"]'::jsonb, false) OR (answer_key <> '{}'::jsonb AND grading_config <> '{}'::jsonb)))", name="ck_version_publishable"),
         {"schema": SCHEMA},
     )
     scenario_id: Mapped[UUID] = mapped_column(ForeignKey("insyte.scenarios.id"), index=True)
@@ -136,13 +136,21 @@ class AssessmentAttempt(Record, Base):
         CheckConstraint("hints_used BETWEEN 0 AND 3", name="ck_attempt_hints"),
         CheckConstraint("(status IN ('evaluated','completed') AND total_score IS NOT NULL AND passed IS NOT NULL AND risk_budget_correct IS NOT NULL AND risk_per_unit_correct IS NOT NULL AND max_position_size_correct IS NOT NULL AND evaluated_at IS NOT NULL) OR (status NOT IN ('evaluated','completed') AND total_score IS NULL AND passed IS NULL AND risk_budget_correct IS NULL AND risk_per_unit_correct IS NULL AND max_position_size_correct IS NULL AND evaluated_at IS NULL)", name="ck_attempt_evaluation"),
         CheckConstraint("status <> 'completed' OR completed_at IS NOT NULL", name="ck_attempt_completed"),
+        CheckConstraint("(blueprint IS NULL OR jsonb_typeof(blueprint) = 'object') AND (result IS NULL OR jsonb_typeof(result) = 'object')", name="ck_attempt_documents"),
+        CheckConstraint("jsonb_typeof(hint_receipts) = 'array' AND (blueprint IS NULL OR jsonb_array_length(hint_receipts) = hints_used)", name="ck_attempt_hint_receipts"),
+        CheckConstraint("blueprint IS NULL OR ((result IS NOT NULL) = (status IN ('evaluated','completed')))", name="ck_attempt_structured_result"),
+        Index("uq_active_assessment_attempt", "user_id", "level_id", unique=True,
+              postgresql_where=text("blueprint IS NOT NULL AND status <> 'completed'")),
         {"schema": SCHEMA},
     )
     user_id: Mapped[UUID] = mapped_column(ForeignKey("insyte.user_profiles.id"), index=True)
     level_id: Mapped[int] = mapped_column(default=1, server_default="1")
     status: Mapped[str] = mapped_column(String(16), default="created", server_default="created")
     scenario_set_version: Mapped[str] = mapped_column(String(128))
-    total_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    total_score: Mapped[Decimal | None] = mapped_column(Numeric())
+    blueprint: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    result: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    hint_receipts: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     hints_used: Mapped[int] = mapped_column(default=0, server_default="0")
     passed: Mapped[bool | None]
     risk_budget_correct: Mapped[bool | None]
@@ -166,6 +174,7 @@ class AttemptCase(Record, Base):
         CheckConstraint("case_order BETWEEN 1 AND 3", name="ck_case_order"),
         CheckConstraint("status IN ('assigned','in_progress','submitted','evaluated')", name="ck_case_status"),
         CheckConstraint("NOT reused OR reuse_reason IS NOT NULL", name="ck_case_reuse"),
+        CheckConstraint("question_index >= 0 AND revealed_candle_index >= -1", name="ck_case_cursor"),
         {"schema": SCHEMA},
     )
     attempt_id: Mapped[UUID] = mapped_column(ForeignKey("insyte.assessment_attempts.id"), index=True)
@@ -175,6 +184,8 @@ class AttemptCase(Record, Base):
     status: Mapped[str] = mapped_column(String(16), default="assigned", server_default="assigned")
     reused: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     reuse_reason: Mapped[str | None] = mapped_column(String(256))
+    question_index: Mapped[int] = mapped_column(default=0, server_default="0")
+    revealed_candle_index: Mapped[int] = mapped_column(default=-1, server_default="-1")
     attempt: Mapped[AssessmentAttempt] = relationship(back_populates="cases")
     scenario_version: Mapped[ScenarioVersion] = relationship()
 
@@ -184,13 +195,17 @@ class Submission(Record, Base):
     __table_args__ = (
         UniqueConstraint("user_id", "idempotency_key", name="uq_submission_idempotency"),
         UniqueConstraint("replay_session_id", "stage", "checkpoint", name="uq_submission_checkpoint"),
-        UniqueConstraint("attempt_case_id", name="uq_submission_case"),
+        Index("uq_submission_legacy_case", "attempt_case_id", unique=True,
+              postgresql_where=text("attempt_case_id IS NOT NULL AND question_id IS NULL")),
+        Index("uq_submission_question", "attempt_case_id", "question_id", unique=True,
+              postgresql_where=text("question_id IS NOT NULL")),
         ForeignKeyConstraint(["replay_session_id", "user_id"], ["insyte.replay_sessions.id", "insyte.replay_sessions.user_id"]),
         ForeignKeyConstraint(["attempt_id", "user_id"], ["insyte.assessment_attempts.id", "insyte.assessment_attempts.user_id"]),
         ForeignKeyConstraint(["attempt_case_id", "attempt_id"], ["insyte.attempt_cases.id", "insyte.attempt_cases.attempt_id"]),
         CheckConstraint("(replay_session_id IS NOT NULL AND stage IS NOT NULL AND checkpoint IS NOT NULL AND attempt_id IS NULL AND attempt_case_id IS NULL) OR (replay_session_id IS NULL AND stage IS NULL AND checkpoint IS NULL AND attempt_id IS NOT NULL AND attempt_case_id IS NOT NULL)", name="ck_submission_target"),
         CheckConstraint("stage BETWEEN 1 AND 6 AND checkpoint >= 0", name="ck_submission_checkpoint"),
         CheckConstraint("length(idempotency_key) > 0", name="ck_submission_key"),
+        CheckConstraint("question_id IS NULL OR (attempt_case_id IS NOT NULL AND length(question_id) > 0)", name="ck_submission_question_target"),
         CheckConstraint("jsonb_typeof(answer_payload) = 'object' AND (evaluation_result IS NULL OR jsonb_typeof(evaluation_result) = 'object')", name="ck_submission_payload"),
         {"schema": SCHEMA},
     )
@@ -200,6 +215,7 @@ class Submission(Record, Base):
     checkpoint: Mapped[int | None]
     attempt_id: Mapped[UUID | None] = mapped_column(index=True)
     attempt_case_id: Mapped[UUID | None]
+    question_id: Mapped[str | None] = mapped_column(String(64))
     answer_payload: Mapped[dict] = mapped_column(JSONB)
     evaluation_result: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -106,6 +106,20 @@ def list_cases(session: Session, user_id: UUID, attempt_id: UUID) -> list[Attemp
                 .order_by(AttemptCase.case_order)))
 
 
+def assessment_attempts_by_activity(session: Session, user_id: UUID, *, active: bool) -> list[AssessmentAttempt]:
+    status = AssessmentAttempt.status != "completed" if active else AssessmentAttempt.status == "completed"
+    return list(session.scalars(select(AssessmentAttempt).where(
+        AssessmentAttempt.user_id == user_id, AssessmentAttempt.level_id == 1, status,
+    ).order_by(AssessmentAttempt.created_at.desc(), AssessmentAttempt.id.desc()).limit(2 if active else 1)
+      .execution_options(populate_existing=True)))
+
+
+def list_question_answers(session: Session, user_id: UUID, attempt_id: UUID) -> list[Submission]:
+    return list(session.scalars(select(Submission).where(
+        Submission.user_id == user_id, Submission.attempt_id == attempt_id, Submission.question_id.is_not(None),
+    )))
+
+
 def get_submission(session: Session, user_id: UUID, idempotency_key: str) -> Submission | None:
     return session.scalar(select(Submission).where(Submission.user_id == user_id, Submission.idempotency_key == idempotency_key))
 

@@ -1,0 +1,215 @@
+{
+  "fixture_id": "level1_three_case_reference_v1",
+  "provenance": {
+    "source_type": "synthetic_deterministic_reference",
+    "usage_rights_status": "internal_test_fixture",
+    "note": "Deterministic reference OHLCV and rubric fixture for Level 1 automated tests; not claimed as licensed exchange history."
+  },
+  "rubric_version": "level1-rubric-v1.0",
+  "blueprint": {
+    "cases": [
+      {
+        "case_id": "case_1_uptrend_breakout",
+        "scenario_version": "scn-l1-c1-v1",
+        "timeframe": "15m",
+        "atr_timeframe": "15m",
+        "minimum_tick": "0.05",
+        "atr_14": "4.00",
+        "max_marks": "35",
+        "candles": [
+          {"timestamp": "2026-01-10T09:15:00Z", "open": "99.00", "high": "102.00", "low": "98.00", "close": "100.00"},
+          {"timestamp": "2026-01-10T09:30:00Z", "open": "97.00", "high": "100.00", "low": "95.00", "close": "98.00"},
+          {"timestamp": "2026-01-10T09:45:00Z", "open": "101.00", "high": "110.00", "low": "100.00", "close": "109.00"},
+          {"timestamp": "2026-01-10T10:00:00Z", "open": "105.00", "high": "106.00", "low": "99.00", "close": "103.00"},
+          {"timestamp": "2026-01-10T10:15:00Z", "open": "106.00", "high": "116.00", "low": "105.00", "close": "115.00"},
+          {"timestamp": "2026-01-10T10:30:00Z", "open": "110.00", "high": "112.00", "low": "104.00", "close": "109.00"},
+          {"timestamp": "2026-01-10T10:45:00Z", "open": "111.00", "high": "122.00", "low": "109.00", "close": "120.00"},
+          {"timestamp": "2026-01-10T11:00:00Z", "open": "116.00", "high": "118.00", "low": "115.00", "close": "117.00"}
+        ],
+        "breakout_zone": {"low": "108.00", "high": "110.00"},
+        "breakout_bars": [
+          {"timestamp": "2026-01-10T10:15:00Z", "open": "109.00", "high": "113.00", "low": "108.50", "close": "112.00"},
+          {"timestamp": "2026-01-10T10:30:00Z", "open": "112.00", "high": "113.00", "low": "109.00", "close": "111.50"}
+        ],
+        "questions": [
+          {
+            "question_id": "c1_structure",
+            "skill_dimension": "market_structure",
+            "question_type": "categorical",
+            "max_marks": "10",
+            "accepted_values": ["uptrend"]
+          },
+          {
+            "question_id": "c1_zone",
+            "skill_dimension": "price_zone_placement",
+            "question_type": "price_zone",
+            "max_marks": "10",
+            "reference_zone": {"low": "108.00", "high": "110.00"},
+            "max_width": "4.00"
+          },
+          {
+            "question_id": "c1_setup",
+            "skill_dimension": "setup_classification",
+            "question_type": "categorical",
+            "max_marks": "10",
+            "accepted_values": ["retest"]
+          },
+          {
+            "question_id": "c1_risk_budget",
+            "skill_dimension": "position_sizing_risk",
+            "question_type": "risk_value",
+            "metric": "risk_budget",
+            "max_marks": "5",
+            "risk_inputs": {
+              "account_equity": "100000.00",
+              "permitted_risk_fraction": "0.01",
+              "entry_price": "112.00",
+              "stop_price": "107.00",
+              "lot_size": 1,
+              "cost_per_unit": "0"
+            }
+          }
+        ]
+      },
+      {
+        "case_id": "case_2_downtrend_breakdown",
+        "scenario_version": "scn-l1-c2-v1",
+        "timeframe": "1h",
+        "atr_timeframe": "1h",
+        "minimum_tick": "0.05",
+        "atr_14": "2.00",
+        "max_marks": "25",
+        "candles": [
+          {"timestamp": "2026-01-11T09:00:00Z", "open": "221.00", "high": "224.00", "low": "220.00", "close": "222.00"},
+          {"timestamp": "2026-01-11T10:00:00Z", "open": "223.00", "high": "228.00", "low": "222.00", "close": "225.00"},
+          {"timestamp": "2026-01-11T11:00:00Z", "open": "219.00", "high": "220.00", "low": "212.00", "close": "214.00"},
+          {"timestamp": "2026-01-11T12:00:00Z", "open": "217.00", "high": "222.00", "low": "216.00", "close": "219.00"},
+          {"timestamp": "2026-01-11T13:00:00Z", "open": "213.00", "high": "214.00", "low": "206.00", "close": "208.00"},
+          {"timestamp": "2026-01-11T14:00:00Z", "open": "211.00", "high": "216.00", "low": "210.00", "close": "212.00"},
+          {"timestamp": "2026-01-11T15:00:00Z", "open": "207.00", "high": "208.00", "low": "200.00", "close": "202.00"},
+          {"timestamp": "2026-01-11T16:00:00Z", "open": "205.00", "high": "210.00", "low": "204.00", "close": "206.00"}
+        ],
+        "questions": [
+          {
+            "question_id": "c2_structure",
+            "skill_dimension": "market_structure",
+            "question_type": "categorical",
+            "max_marks": "10",
+            "accepted_values": ["downtrend"]
+          },
+          {
+            "question_id": "c2_zone",
+            "skill_dimension": "price_zone_placement",
+            "question_type": "price_zone",
+            "max_marks": "5",
+            "reference_zone": {"low": "198.00", "high": "200.00"},
+            "max_width": "4.00"
+          },
+          {
+            "question_id": "c2_stop",
+            "skill_dimension": "invalidation_stop_logic",
+            "question_type": "price_level",
+            "max_marks": "5",
+            "expected_price": "201.00"
+          },
+          {
+            "question_id": "c2_risk_per_unit",
+            "skill_dimension": "position_sizing_risk",
+            "question_type": "risk_value",
+            "metric": "risk_per_unit",
+            "max_marks": "5",
+            "risk_inputs": {
+              "account_equity": "100000.00",
+              "permitted_risk_fraction": "0.01",
+              "entry_price": "196.00",
+              "stop_price": "201.00",
+              "lot_size": 1,
+              "cost_per_unit": "0"
+            }
+          }
+        ]
+      },
+      {
+        "case_id": "case_3_risk_and_rationale",
+        "scenario_version": "scn-l1-c3-v1",
+        "timeframe": "1d",
+        "atr_timeframe": "1d",
+        "minimum_tick": "0.05",
+        "atr_14": "8.00",
+        "max_marks": "40",
+        "questions": [
+          {
+            "question_id": "c3_setup",
+            "skill_dimension": "setup_classification",
+            "question_type": "categorical",
+            "max_marks": "10",
+            "accepted_values": ["insufficient_evidence"]
+          },
+          {
+            "question_id": "c3_stop",
+            "skill_dimension": "invalidation_stop_logic",
+            "question_type": "price_level",
+            "max_marks": "15",
+            "expected_price": "240.00"
+          },
+          {
+            "question_id": "c3_pos_size",
+            "skill_dimension": "position_sizing_risk",
+            "question_type": "position_size",
+            "metric": "max_position_size",
+            "max_marks": "10",
+            "risk_inputs": {
+              "account_equity": "100000.00",
+              "permitted_risk_fraction": "0.01",
+              "entry_price": "250.00",
+              "stop_price": "240.00",
+              "lot_size": 1,
+              "cost_per_unit": "0"
+            }
+          },
+          {
+            "question_id": "c3_rationale",
+            "skill_dimension": "decision_rationale",
+            "question_type": "rationale_checklist",
+            "max_marks": "5",
+            "checklist_items": {
+              "structure_confirmed": "2",
+              "zone_aligned": "1",
+              "risk_bounded": "2"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "perfect_submissions": {
+    "c1_structure": "uptrend",
+    "c1_zone": {"low": "108.00", "high": "110.00"},
+    "c1_setup": "retest",
+    "c1_risk_budget": "1000.00",
+    "c2_structure": "downtrend",
+    "c2_zone": {"low": "198.00", "high": "200.00"},
+    "c2_stop": "201.00",
+    "c2_risk_per_unit": "5.00",
+    "c3_setup": "insufficient_evidence",
+    "c3_stop": "240.00",
+    "c3_pos_size": 100,
+    "c3_rationale": ["structure_confirmed", "zone_aligned", "risk_bounded"]
+  },
+  "expected_perfect_output": {
+    "score": "100",
+    "skill_scores": {
+      "market_structure": "20",
+      "price_zone_placement": "15",
+      "setup_classification": "20",
+      "invalidation_stop_logic": "20",
+      "position_sizing_risk": "20",
+      "decision_rationale": "5"
+    },
+    "critical_flags": {
+      "risk_budget_correct": true,
+      "risk_per_unit_correct": true,
+      "max_position_size_correct": true
+    }
+  }
+}

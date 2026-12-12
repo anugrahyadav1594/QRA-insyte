@@ -12,9 +12,9 @@ access restrictions. Its SQL is frozen in the adjacent `.sql` file.
 | user_profiles | Internal UUID, timestamps, and the optional unique issuer/subject mapping added by migration 0003. |
 | level_progress | One user/level record, completed stage numbers, current stage, progression state, best score, completion and graduation timestamps. |
 | replay_sessions | User/level ownership, tutorial content version, optional scenario version, stage, checkpoint, revealed candle index, status and timestamps. |
-| assessment_attempts | User/level ownership, scenario-set version, status, score, hints, nullable pass result and three separate calculation flags, lifecycle timestamps. |
-| attempt_cases | Attempt, case position, matching scenario/version pair, case status, reuse flag and reason. |
-| submissions | User, either replay/stage/checkpoint or attempt/case, answer JSON, optional evaluation JSON, timestamps and idempotency key. |
+| assessment_attempts | User/level ownership, pinned blueprint and digest, status, exact score and structured result, hint receipts, pass and calculation flags, lifecycle timestamps. |
+| attempt_cases | Attempt, case position, matching scenario/version pair, case status, question/reveal cursors, reuse flag and reason. |
+| submissions | User, either replay/stage/checkpoint or attempt/case/question, answer JSON, optional evaluation JSON, timestamps and idempotency key. Legacy batch case rows remain supported in storage. |
 | xp_transactions | Append-only assessment award history, score, previous and new best, XP earned, resulting balance and unique idempotency key. |
 | codex_unlocks | Permanent user/entry unlock, source attempt/level and unlock time in created_at. |
 | scenarios | Stable scenario identity, linked to its versions. |

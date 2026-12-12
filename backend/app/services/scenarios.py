@@ -168,8 +168,9 @@ class ScenarioCatalog:
         _label(dataset.get("dataset_reference"), "dataset reference")
         _object(record.provenance.get("metadata"), "metadata")
         _tags(record.tags)
-        _object(record.answer_key, "answer key", required=True)
-        _object(record.grading_config, "grading configuration", required=True)
+        requires_assessment_config = ScenarioUse.ASSESSMENT in uses
+        _object(record.answer_key, "answer key", required=requires_assessment_config)
+        _object(record.grading_config, "grading configuration", required=requires_assessment_config)
         if validate_candles(record.candles, record.timeframe, expected_gap=expected_gap).unexpected_gaps:
             raise CatalogError("Draft contains unresolved candle intervals")
         record.provenance = {**record.provenance, "catalog_approval": approval}

@@ -8,14 +8,17 @@ from app.api.health import router as health_router
 from app.api.auth import router as auth_router
 from app.api.progression import router as progression_router
 from app.api.replay import ReplayWriteLimit, router as replay_router
+from app.api.assessment import router as assessment_router
 from app.auth import SupabaseTokenVerifier
 from app.config import Settings
 from app.db import create_database_engine
 from app.services.tutorial_content import CheckpointEvaluator, TutorialLibrary
+from app.services.assessment_content import AssessmentContent
 
 
 def create_app(settings: Settings | None = None, *, tutorial_library: TutorialLibrary | None = None,
-               checkpoint_evaluator: CheckpointEvaluator | None = None) -> FastAPI:
+               checkpoint_evaluator: CheckpointEvaluator | None = None,
+               assessment_content: AssessmentContent | None = None) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
     @asynccontextmanager
@@ -32,8 +35,11 @@ def create_app(settings: Settings | None = None, *, tutorial_library: TutorialLi
     app.state.tutorial_library = tutorial_library if tutorial_library is not None else TutorialLibrary()
     app.state.checkpoint_evaluator = checkpoint_evaluator
     app.state.replay_write_limit = ReplayWriteLimit()
+    app.state.assessment_content = assessment_content
+    app.state.assessment_write_limit = ReplayWriteLimit(requests=60)
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(progression_router)
     app.include_router(replay_router)
+    app.include_router(assessment_router)
     return app

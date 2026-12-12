@@ -67,7 +67,7 @@ If the database probe fails, check the PostgreSQL service, the configured host a
 .\.venv\Scripts\python.exe -m alembic current
 ```
 
-The basic tests substitute database sessions. For a live database check, use `GET /health/db`. After setup, `alembic current` should report revision `0003` at head.
+The basic tests substitute database sessions. For a live database check, use `GET /health/db`. After setup, `alembic current` should report revision `0004` at head.
 
 Application models and repository operations are in `app/models.py` and
 `app/repositories.py`. See [the storage design](STORAGE.md) for table relationships,
@@ -90,5 +90,8 @@ catalog, local JSON ingestion, approval and safe integration with future service
 
 See [TUTORIAL_REPLAY.md](TUTORIAL_REPLAY.md) for the protected Level 1 replay routes,
 authored content format, evaluator contract and isolated verification commands.
+
+See [ASSESSMENT.md](ASSESSMENT.md) for the Level 1 assessment routes, evaluator
+provenance, blueprint validation, migration and isolated integration tests.
 
 When adding models, import them in `migrations/env.py` so Alembic sees their metadata. Run `python -m alembic revision --autogenerate -m "describe the change"` using the virtual environment, review the revision, then run `python -m alembic upgrade head`.

@@ -1,8 +1,8 @@
 # Historical scenario catalog
 
 The catalog is an internal Python service over `insyte.scenarios` and
-`insyte.scenario_versions`. It has no HTTP routes or new dependencies and requires
-no migration. No historical dataset has been supplied or imported.
+`insyte.scenario_versions`. It has no HTTP routes or new dependencies.
+No historical dataset has been supplied or imported.
 
 ## Import and validation
 
@@ -65,12 +65,12 @@ workflow. Restrict draft writes to the catalog workflow so an out-of-band edit
 cannot change the content between review and publication.
 
 Publication locks the draft, rechecks its content and interval validation, and
-records all approvals with the publication timestamp. The existing database
-constraint requires nonempty answer and grading objects for every published row,
-including tutorial-only versions. Supply approved configuration only. If tutorial
-content should publish without evaluator configuration, that requires a later
-product decision and database change. The catalog does not supply defaults or
-validate evaluator-specific rules.
+records all approvals with the publication timestamp. As of migration `0004`,
+versions approved exclusively for tutorials may omit assessment answer and grading
+configuration. Versions approved for assessment still require both objects.
+Tutorial checkpoint content that uses an evaluator must supply its own approved
+configuration. The catalog does not supply defaults or validate evaluator-specific
+rules. See [ASSESSMENT.md](ASSESSMENT.md) for the assessment case contract.
 
 Version allocation locks the stable identity before choosing the next number.
 The database also enforces unique version numbers per identity and prevents
