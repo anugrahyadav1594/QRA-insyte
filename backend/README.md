@@ -67,7 +67,7 @@ If the database probe fails, check the PostgreSQL service, the configured host a
 .\.venv\Scripts\python.exe -m alembic current
 ```
 
-The basic tests substitute database sessions. For a live database check, use `GET /health/db`. After setup, `alembic current` should report revision `0004` at head.
+The basic tests substitute database sessions. For a live database check, use `GET /health/db`. After applying all migrations, `alembic current` should report revision `0005` at head. Review the assessment recovery rollout before upgrading a shared database.
 
 Application models and repository operations are in `app/models.py` and
 `app/repositories.py`. See [the storage design](STORAGE.md) for table relationships,

@@ -106,8 +106,14 @@ def list_cases(session: Session, user_id: UUID, attempt_id: UUID) -> list[Attemp
                 .order_by(AttemptCase.case_order)))
 
 
-def assessment_attempts_by_activity(session: Session, user_id: UUID, *, active: bool) -> list[AssessmentAttempt]:
-    status = AssessmentAttempt.status != "completed" if active else AssessmentAttempt.status == "completed"
+def assessment_attempts_by_activity(
+    session: Session, user_id: UUID, *, active: bool, completed_only: bool = False,
+) -> list[AssessmentAttempt]:
+    terminal = ("completed", "invalidated")
+    if active:
+        status = AssessmentAttempt.status.not_in(terminal)
+    else:
+        status = AssessmentAttempt.status.in_(("completed",) if completed_only else terminal)
     return list(session.scalars(select(AssessmentAttempt).where(
         AssessmentAttempt.user_id == user_id, AssessmentAttempt.level_id == 1, status,
     ).order_by(AssessmentAttempt.created_at.desc(), AssessmentAttempt.id.desc()).limit(2 if active else 1)

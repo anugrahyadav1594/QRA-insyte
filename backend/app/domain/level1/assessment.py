@@ -487,6 +487,44 @@ def _grade_rationale_checklist(
     return awarded, False, ReasonCode.WITHIN_TOLERANCE
 
 
+def _grade_rationale_with_distractors(
+    question: Mapping[str, Any], submitted: Any, max_marks: Decimal,
+) -> tuple[Decimal, bool, ReasonCode]:
+    """Grade a version-two checklist with an explicit set of allowed distractors."""
+    required = question.get("checklist_items")
+    distractors = question.get("checklist_distractors")
+    if (not isinstance(required, Mapping) or not required or not isinstance(distractors, Mapping)
+            or required.keys() & distractors.keys()
+            or any(not isinstance(item, str) or not item.strip() for item in (*required, *distractors))):
+        raise ContentValidationError("Invalid version-two checklist options")
+    try:
+        weights = {item: _to_decimal(weight) for item, weight in required.items()}
+        penalties = {item: _to_decimal(penalty) if penalty is not None else max_marks / len(required)
+                     for item, penalty in distractors.items()}
+    except ValueError as exc:
+        raise ContentValidationError("Invalid version-two checklist marks or penalties") from exc
+    if (any(weight is None or weight <= 0 for weight in (*weights.values(), *penalties.values()))
+            or sum(weights.values(), Decimal(0)) != max_marks):
+        raise ContentValidationError("Invalid version-two checklist marks or penalties")
+    if submitted is None:
+        return Decimal(0), False, ReasonCode.INSUFFICIENT_DATA
+    if (not isinstance(submitted, Sequence) or isinstance(submitted, str | bytes)
+            or any(not isinstance(item, str) or (item not in required and item not in distractors)
+                   for item in submitted)):
+        return Decimal(0), False, ReasonCode.INVALID_INPUT
+    selected = set(submitted)
+    if not selected:
+        return Decimal(0), False, ReasonCode.INSUFFICIENT_DATA
+    if selected == required.keys():
+        return max_marks, True, ReasonCode.EXACT_MATCH
+    earned = sum((weights[item] for item in sorted(selected & required.keys())), Decimal(0))
+    deducted = sum((penalties[item] for item in sorted(selected & distractors.keys())), Decimal(0))
+    # An extremely small authored deduction must still keep a nonexact answer below full marks.
+    awarded = max(Decimal(0), min(earned - deducted, max_marks.next_minus()))
+    reason = ReasonCode.WITHIN_TOLERANCE if awarded else ReasonCode.OUTSIDE_TOLERANCE
+    return awarded, False, reason
+
+
 def _build_skill_feedback(
     skill_scores: Mapping[SkillDimension, Decimal],
     question_results: Sequence[QuestionResult],
@@ -518,10 +556,13 @@ def evaluate_assessment(
     blueprint: dict[str, Any],
     submissions: dict[str, Any],
     rubric_version: str,
+    checklist_deductions: bool = False,
 ) -> EvaluationResponse:
     """Deterministically evaluate a three-case Level 1 assessment attempt."""
     if not rubric_version.strip():
         raise ContentValidationError("rubric_version must not be empty")
+    if checklist_deductions and not rubric_version.endswith("-checklist-v2"):
+        raise ContentValidationError("Checklist deductions require a version-two rubric")
 
     cases, _ = _validate_blueprint(blueprint)
 
@@ -550,9 +591,8 @@ def evaluate_assessment(
                     question, case, submitted, max_marks
                 )
             elif q_type == "rationale_checklist":
-                awarded, is_correct, reason = _grade_rationale_checklist(
-                    question, submitted, max_marks
-                )
+                grade = _grade_rationale_with_distractors if checklist_deductions else _grade_rationale_checklist
+                awarded, is_correct, reason = grade(question, submitted, max_marks)
             else:
                 raise ContentValidationError(
                     f"Unsupported question_type '{q_type}' on question '{q_id}'"

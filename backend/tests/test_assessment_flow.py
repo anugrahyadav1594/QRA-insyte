@@ -53,7 +53,11 @@ def install(session, data, *, variants=False):
             ))
         case_variants = []
         for _ in range(2 if variants else 1):
-            draft = publish(catalog, import_draft(catalog, grading_config={"assessment_case": config}), ScenarioUse.ASSESSMENT)
+            draft = publish(catalog, import_draft(catalog, grading_config={
+                "assessment_case": config,
+                "assessment_precision": {"tick_size": config["minimum_tick"], "currency": "USD",
+                                         "currency_decimals": 2, "risk_per_unit_increment": "0.01"},
+            }), ScenarioUse.ASSESSMENT)
             case_variants.append(CaseContent(scenario_id=draft.scenario_id, scenario_version_id=draft.version_id,
                                              initial_reveal_through=0, questions=tuple(questions)))
         slots.append(CaseSlot(variants=tuple(case_variants)))

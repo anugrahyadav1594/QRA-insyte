@@ -1,5 +1,6 @@
 """Client-safe assessment contracts."""
 
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -50,12 +51,13 @@ class AssessmentHint(QuestionCommand):
 class AssessmentEntry(ProgressionResponse):
     activeAttemptId: UUID | None
     lastCompletedAttemptId: UUID | None
+    retryFromAttemptId: UUID | None
     contentInstalled: bool
 
 
 class AssessmentState(BaseModel):
     attemptId: UUID
-    status: Literal["in_progress", "submitted", "evaluated", "completed"]
+    status: Literal["in_progress", "submitted", "evaluated", "completed", "invalidated"]
     position: Position
     caseIndex: int | None
     totalCases: Literal[3] = 3
@@ -70,3 +72,5 @@ class AssessmentState(BaseModel):
     activeHintText: str | None
     allowedActions: list[Literal["submit", "hint", "advance", "evaluate"]]
     rewardsPending: bool
+    invalidationReason: Literal["invalid_assessment_content"] | None = None
+    invalidatedAt: datetime | None = None

@@ -131,7 +131,7 @@ class AssessmentAttempt(Record, Base):
         UniqueConstraint("id", "user_id", "level_id", name="uq_attempt_owner_level"),
         UniqueConstraint("id", "user_id", name="uq_attempt_owner"),
         ForeignKeyConstraint(["user_id", "level_id"], ["insyte.level_progress.user_id", "insyte.level_progress.level_id"]),
-        CheckConstraint("status IN ('created','in_progress','submitted','evaluated','completed')", name="ck_attempt_status"),
+        CheckConstraint("status IN ('created','in_progress','submitted','evaluated','completed','invalidated')", name="ck_attempt_status"),
         CheckConstraint("total_score BETWEEN 0 AND 100", name="ck_attempt_score"),
         CheckConstraint("hints_used BETWEEN 0 AND 3", name="ck_attempt_hints"),
         CheckConstraint("(status IN ('evaluated','completed') AND total_score IS NOT NULL AND passed IS NOT NULL AND risk_budget_correct IS NOT NULL AND risk_per_unit_correct IS NOT NULL AND max_position_size_correct IS NOT NULL AND evaluated_at IS NOT NULL) OR (status NOT IN ('evaluated','completed') AND total_score IS NULL AND passed IS NULL AND risk_budget_correct IS NULL AND risk_per_unit_correct IS NULL AND max_position_size_correct IS NULL AND evaluated_at IS NULL)", name="ck_attempt_evaluation"),
@@ -139,8 +139,14 @@ class AssessmentAttempt(Record, Base):
         CheckConstraint("(blueprint IS NULL OR jsonb_typeof(blueprint) = 'object') AND (result IS NULL OR jsonb_typeof(result) = 'object')", name="ck_attempt_documents"),
         CheckConstraint("jsonb_typeof(hint_receipts) = 'array' AND (blueprint IS NULL OR jsonb_array_length(hint_receipts) = hints_used)", name="ck_attempt_hint_receipts"),
         CheckConstraint("blueprint IS NULL OR ((result IS NOT NULL) = (status IN ('evaluated','completed')))", name="ck_attempt_structured_result"),
+        CheckConstraint(
+            "(status = 'invalidated' AND blueprint IS NOT NULL AND submitted_at IS NOT NULL AND completed_at IS NULL "
+            "AND invalidated_at IS NOT NULL AND invalidation_reason IS NOT NULL AND invalidation_reason = 'invalid_assessment_content') OR "
+            "(status <> 'invalidated' AND invalidated_at IS NULL AND invalidation_reason IS NULL)",
+            name="ck_attempt_invalidation",
+        ),
         Index("uq_active_assessment_attempt", "user_id", "level_id", unique=True,
-              postgresql_where=text("blueprint IS NOT NULL AND status <> 'completed'")),
+              postgresql_where=text("blueprint IS NOT NULL AND status NOT IN ('completed','invalidated')")),
         {"schema": SCHEMA},
     )
     user_id: Mapped[UUID] = mapped_column(ForeignKey("insyte.user_profiles.id"), index=True)
@@ -160,6 +166,8 @@ class AssessmentAttempt(Record, Base):
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    invalidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    invalidation_reason: Mapped[str | None] = mapped_column(String(40))
     user: Mapped[UserProfile] = relationship(back_populates="attempts", overlaps="progress")
     progress: Mapped[LevelProgress] = relationship(overlaps="user,attempts")
     cases: Mapped[list["AttemptCase"]] = relationship(back_populates="attempt", order_by="AttemptCase.case_order")

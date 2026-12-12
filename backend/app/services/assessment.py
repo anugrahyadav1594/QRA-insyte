@@ -1,6 +1,5 @@
 """Level 1 assessment state machine. The API owns the enclosing transaction."""
 
-import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -8,6 +7,7 @@ from hashlib import sha256
 from itertools import product
 from uuid import UUID
 
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app import repositories as repo
@@ -16,11 +16,13 @@ from app.domain.level1.contracts import EvaluationResponse
 from app.models import AssessmentAttempt, AttemptCase, LevelProgress, ScenarioVersion, Submission
 from app.schemas.assessment import (
     AssessmentEntry, AssessmentHint, AssessmentPosition, AssessmentState, QuestionCommand,
-    StartAssessment, SubmitQuestion, ZoneAnswer,
+    StartAssessment, SubmitQuestion,
 )
 from app.services.assessment_content import (
-    AssessmentContent, CaseContent, PinnedBlueprint, Question, evaluate_pinned, validate_result,
+    AssessmentContent, CaseContent, PinnedBlueprint, Question, evaluate_pinned, preflight, validate_learner_numeric,
+    validate_result,
 )
+from app.services.assessment_precision import ContentError, NumericInputError
 from app.services.candles import CatalogError
 from app.services.progression import ProgressionService, State, assessment_is_eligible, validate_transition
 from app.services.scenarios import ScenarioUse, is_approved_for, project_revealed_prefix
@@ -38,6 +40,10 @@ def conflict() -> AssessmentError:
 
 def unavailable() -> AssessmentError:
     return AssessmentError(503, "Approved assessment content unavailable")
+
+
+def invalid_pinned() -> AssessmentError:
+    return AssessmentError(409, "Pinned assessment content is invalid; contact support")
 
 
 def now() -> datetime:
@@ -74,8 +80,10 @@ class AssessmentService:
         snapshot = self.progression.snapshot(progress).model_dump()
         if active is not None:
             snapshot.update(assessmentEligible=False, assessmentLockReason="assessment_in_progress")
+        completed = repo.assessment_attempts_by_activity(self.db, self.user.id, active=False, completed_only=True)
         return AssessmentEntry(**snapshot, activeAttemptId=active.id if active else None,
-                               lastCompletedAttemptId=previous.id if previous else None,
+                               lastCompletedAttemptId=completed[0].id if completed else None,
+                               retryFromAttemptId=previous.id if previous else None,
                                contentInstalled=self.content is not None)
 
     def _owned(self, attempt_id: UUID) -> AssessmentAttempt:
@@ -84,7 +92,9 @@ class AssessmentService:
         attempt = repo.get_attempt(self.db, self.user.id, attempt_id, for_update=True) if progress else None
         if attempt is None:
             raise AssessmentError(404, "Assessment attempt not found")
-        if attempt.status != "completed" and progress.state not in (State.ASSESSMENT_IN_PROGRESS, State.GRADUATED):
+        if attempt.status not in ("completed", "invalidated") and progress.state not in (
+            State.ASSESSMENT_IN_PROGRESS, State.GRADUATED,
+        ):
             raise conflict()
         return attempt
 
@@ -118,11 +128,11 @@ class AssessmentService:
             try:
                 pinned = PinnedBlueprint(rubric_version=self.content.rubric_version,
                                          evaluator_version=self.content.evaluator_version, cases=authored)
-                # An empty-answer preflight checks the authored rubric against the upstream contract.
-                # No learner answer or grade is created here.
-                evaluate_pinned(pinned, list(versions), {})
-            except (ValueError, ArithmeticError, TypeError, KeyError):
+                preflight(pinned, list(versions))
+            except (ContentError, ValidationError):
                 continue
+            except Exception:
+                raise AssessmentError(503, "Assessment grading validation unavailable") from None
             return pinned
         raise unavailable()
 
@@ -137,7 +147,7 @@ class AssessmentService:
             raise AssessmentError(409, "Assessment is locked")
         previous = self._previous()
         if (previous and command.retryFromAttemptId != previous.id) or (not previous and command.retryFromAttemptId):
-            raise AssessmentError(409, "A new retry must reference the last completed attempt")
+            raise AssessmentError(409, "A new retry must reference the latest terminal attempt")
         previous_scenarios = frozenset(row.scenario_id for row in repo.list_cases(self.db, self.user.id, previous.id)) if previous else frozenset()
         pinned = self._select(previous_scenarios)
         attempt = AssessmentAttempt(user_id=self.user.id, scenario_set_version=pinned.version,
@@ -251,7 +261,8 @@ class AssessmentService:
                                answerOptions=cursor.question.answer_options if cursor else (),
                                visibleCandles=visible, submitted=bool(cursor and cursor.submission),
                                hintsRemaining=3 - attempt.hints_used, activeHintText=hint["text"] if hint else None,
-                               allowedActions=actions, rewardsPending=attempt.status == "evaluated")
+                               allowedActions=actions, rewardsPending=attempt.status == "evaluated",
+                               invalidationReason=attempt.invalidation_reason, invalidatedAt=attempt.invalidated_at)
 
     def submit(self, attempt_id: UUID, command: SubmitQuestion) -> AssessmentState:
         attempt = self._owned(attempt_id)
@@ -268,7 +279,7 @@ class AssessmentService:
         self._check(attempt, cursor, command)
         if cursor.submission:
             raise conflict()
-        validate_answer(cursor.question, command.answer)
+        validate_answer(cursor, command.answer)
         repo.store(self.db, Submission(user_id=self.user.id, attempt_id=attempt.id,
                                       attempt_case_id=cursor.assignment.id, question_id=cursor.question.id,
                                       idempotency_key=key, answer_payload=data))
@@ -323,7 +334,7 @@ class AssessmentService:
         attempt = self._owned(attempt_id)
         if command.position != self._position(attempt, None, status="submitted"):
             raise conflict()
-        if attempt.status == "evaluated":
+        if attempt.status in ("evaluated", "invalidated"):
             return self._snapshot(attempt)
         if attempt.status != "submitted":
             raise conflict()
@@ -339,6 +350,8 @@ class AssessmentService:
             result = evaluate_pinned(blueprint, scenarios,
                                      {row.question_id: row.answer_payload["answer"] for row in submissions})
             validate_result(blueprint, result)
+        except ContentError:
+            return self._invalidate_confirmed_content_failure(attempt)
         except Exception:
             raise AssessmentError(503, "Assessment evaluation unavailable") from None
         attempt.result = result.model_dump(mode="json")
@@ -357,6 +370,20 @@ class AssessmentService:
         self.db.flush()
         return self._snapshot(attempt)
 
+    def _invalidate_confirmed_content_failure(self, attempt: AssessmentAttempt) -> AssessmentState:
+        """Only invoked after an owned, complete submission receives a deterministic content error."""
+        if attempt.status != "submitted":
+            raise conflict()
+        progress = repo.get_progress(self.db, self.user.id, for_update=True)
+        if not progress.graduated:
+            validate_transition(progress.state, State.ASSESSMENT_AVAILABLE)
+            progress.state = State.ASSESSMENT_AVAILABLE
+        attempt.status = "invalidated"
+        attempt.invalidation_reason = "invalid_assessment_content"
+        attempt.invalidated_at = now()
+        self.db.flush()
+        return self._snapshot(attempt)
+
     def for_reward_finalization(self, attempt_id: UUID) -> tuple[LevelProgress, AssessmentAttempt, EvaluationResponse]:
         """Internal only. Future reward callers use these locked records in the same transaction."""
         attempt = self._owned(attempt_id)
@@ -368,15 +395,17 @@ class AssessmentService:
         return repo.get_progress(self.db, self.user.id, for_update=True), attempt, result
 
 
-def validate_answer(question: Question, answer) -> None:
-    decimal = isinstance(answer, str) and re.fullmatch(r"[0-9]{1,30}(?:\.[0-9]{1,30})?", answer)
+def validate_answer(cursor: Cursor, answer) -> None:
+    question = cursor.question
     match question.answer_format:
-        case "price_level" | "risk_value":
-            valid = bool(decimal) and Decimal(answer) > 0
-        case "position_size":
-            valid = type(answer) is int or (bool(decimal) and "." not in answer)
-        case "price_zone":
-            valid = isinstance(answer, ZoneAnswer) and 0 < Decimal(answer.low) < Decimal(answer.high)
+        case "price_zone" | "price_level" | "risk_value" | "position_size":
+            try:
+                validate_learner_numeric(question, cursor.scenario, cursor.assignment.question_index, answer)
+                return
+            except ContentError:
+                raise invalid_pinned() from None
+            except NumericInputError:
+                valid = False
         case "categorical":
             valid = isinstance(answer, str) and answer in question.answer_options
         case "rationale_checklist":
