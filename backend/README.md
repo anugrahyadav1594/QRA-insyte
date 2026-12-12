@@ -80,4 +80,9 @@ database integration tests. Migration downgrade is blocked to protect stored dat
 See [AUTH.md](AUTH.md) for Supabase configuration, the protected
 `GET /api/v1/auth/me` endpoint, ownership dependencies and standalone Swagger testing.
 
+Level 1 progression is available through protected GET
+`/api/v1/level1/progression` and POST `/api/v1/level1/tutorial/start`.
+See [PROGRESSION.md](PROGRESSION.md) for state transitions, trusted internal
+completion, transaction rules and independent Swagger checks.
+
 When adding models, import them in `migrations/env.py` so Alembic sees their metadata. Run `python -m alembic revision --autogenerate -m "describe the change"` using the virtual environment, review the revision, then run `python -m alembic upgrade head`.

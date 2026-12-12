@@ -6,6 +6,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.api.health import router as health_router
 from app.api.auth import router as auth_router
+from app.api.progression import router as progression_router
 from app.auth import SupabaseTokenVerifier
 from app.config import Settings
 from app.db import create_database_engine
@@ -27,4 +28,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.token_verifier = SupabaseTokenVerifier(settings)
     app.include_router(health_router)
     app.include_router(auth_router)
+    app.include_router(progression_router)
     return app

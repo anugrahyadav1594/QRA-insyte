@@ -1,8 +1,9 @@
 """Storage operations share the caller's session. The caller owns commit/rollback."""
 
 from uuid import UUID
+from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.dialects.postgresql import insert
 
@@ -43,8 +44,22 @@ def get_user(session: Session, user_id: UUID, *, for_update: bool = False) -> Us
 def get_progress(session: Session, user_id: UUID, level_id: int = 1, *, for_update: bool = False) -> LevelProgress | None:
     query = select(LevelProgress).where(LevelProgress.user_id == user_id, LevelProgress.level_id == level_id)
     if for_update:
-        query = query.with_for_update()
+        query = query.with_for_update().execution_options(populate_existing=True)
     return session.scalar(query)
+
+
+def initialize_level_one_progress(session: Session, user_id: UUID) -> None:
+    session.execute(
+        insert(LevelProgress).values(user_id=user_id, level_id=1, current_stage=1)
+        .on_conflict_do_nothing(constraint="uq_progress_user_level")
+    )
+
+
+def get_xp_balance(session: Session, user_id: UUID) -> Decimal:
+    return session.scalar(
+        select(func.coalesce(func.sum(XPTransaction.xp_earned), 0))
+        .where(XPTransaction.user_id == user_id)
+    )
 
 
 def get_replay(session: Session, user_id: UUID, replay_id: UUID) -> ReplaySession | None:
