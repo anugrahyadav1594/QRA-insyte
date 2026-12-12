@@ -1,4 +1,5 @@
 import os
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
@@ -12,8 +13,8 @@ from app.config import Settings
 from app.db import create_database_engine
 
 
-@pytest.fixture(scope="session")
-def storage_engine():
+@contextmanager
+def isolated_storage_engine():
     if os.getenv("INSYTE_RUN_DB_TESTS") != "1":
         pytest.skip("Set INSYTE_RUN_DB_TESTS=1 to run isolated PostgreSQL tests")
     engine = create_database_engine(Settings())
@@ -30,6 +31,12 @@ def storage_engine():
         with engine.begin() as connection:
             connection.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
         engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def storage_engine():
+    with isolated_storage_engine() as storage:
+        yield storage
 
 
 @pytest.fixture

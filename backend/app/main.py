@@ -7,12 +7,15 @@ from sqlalchemy.orm import sessionmaker
 from app.api.health import router as health_router
 from app.api.auth import router as auth_router
 from app.api.progression import router as progression_router
+from app.api.replay import ReplayWriteLimit, router as replay_router
 from app.auth import SupabaseTokenVerifier
 from app.config import Settings
 from app.db import create_database_engine
+from app.services.tutorial_content import CheckpointEvaluator, TutorialLibrary
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, tutorial_library: TutorialLibrary | None = None,
+               checkpoint_evaluator: CheckpointEvaluator | None = None) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
     @asynccontextmanager
@@ -26,7 +29,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Insyte API", version="0.1.0", lifespan=lifespan)
     app.state.token_verifier = SupabaseTokenVerifier(settings)
+    app.state.tutorial_library = tutorial_library if tutorial_library is not None else TutorialLibrary()
+    app.state.checkpoint_evaluator = checkpoint_evaluator
+    app.state.replay_write_limit = ReplayWriteLimit()
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(progression_router)
+    app.include_router(replay_router)
     return app

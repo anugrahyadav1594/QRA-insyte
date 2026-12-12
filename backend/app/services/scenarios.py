@@ -223,10 +223,10 @@ def visible_replay_candles(session: Session, user: CurrentUser, replay_id: UUID)
             or not isinstance(approval, dict) or approval.get("policy") != 1
             or not isinstance(approval.get("uses"), list) or ScenarioUse.TUTORIAL not in approval["uses"]):
         raise CatalogError("Replay content unavailable")
-    return _project_revealed_prefix(candles, index)
+    return project_revealed_prefix(candles, index)
 
 
-def _project_revealed_prefix(candles: list[dict], index: int) -> list[VisibleCandle]:
+def project_revealed_prefix(candles: list[dict], index: int) -> list[VisibleCandle]:
     """Only pass a reveal index read from an authorized persisted session or case."""
     if not -1 <= index < len(candles):
         raise CatalogError("Replay content unavailable")
@@ -234,3 +234,11 @@ def _project_revealed_prefix(candles: list[dict], index: int) -> list[VisibleCan
         return [VisibleCandle.model_validate(candle) for candle in candles[:index + 1]]
     except ValidationError:
         raise CatalogError("Replay content unavailable") from None
+
+
+def is_approved_for(record: ScenarioVersion, use: ScenarioUse) -> bool:
+    approval = record.provenance.get("catalog_approval")
+    return (record.status == "published" and record.validation_status == "validated"
+            and record.usage_rights_status == "approved" and isinstance(approval, dict)
+            and approval.get("policy") == 1 and isinstance(approval.get("uses"), list)
+            and use.value in approval["uses"])

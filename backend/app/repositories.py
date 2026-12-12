@@ -66,6 +66,28 @@ def get_replay(session: Session, user_id: UUID, replay_id: UUID) -> ReplaySessio
     return session.scalar(select(ReplaySession).where(ReplaySession.id == replay_id, ReplaySession.user_id == user_id))
 
 
+def recent_tutorial_replays(session: Session, user_id: UUID, status: str) -> list[ReplaySession]:
+    return list(session.scalars(select(ReplaySession).where(
+        ReplaySession.user_id == user_id, ReplaySession.level_id == 1, ReplaySession.status == status,
+    ).order_by(ReplaySession.created_at.desc(), ReplaySession.id).limit(2)
+      .execution_options(populate_existing=True)))
+
+
+def get_checkpoint_submission(session: Session, replay: ReplaySession) -> Submission | None:
+    return session.scalar(select(Submission).where(
+        Submission.user_id == replay.user_id, Submission.replay_session_id == replay.id,
+        Submission.stage == replay.current_stage, Submission.checkpoint == replay.checkpoint,
+    ))
+
+
+def list_stage_submissions(session: Session, replay: ReplaySession) -> dict[int, Submission]:
+    rows = session.scalars(select(Submission).where(
+        Submission.user_id == replay.user_id, Submission.replay_session_id == replay.id,
+        Submission.stage == replay.current_stage,
+    ))
+    return {submission.checkpoint: submission for submission in rows}
+
+
 def get_attempt(session: Session, user_id: UUID, attempt_id: UUID, *, for_update: bool = False) -> AssessmentAttempt | None:
     query = select(AssessmentAttempt).where(AssessmentAttempt.id == attempt_id, AssessmentAttempt.user_id == user_id)
     if for_update:
@@ -117,6 +139,10 @@ def get_scenario_version(
 def next_scenario_version(session: Session, scenario_id: UUID) -> int:
     return session.scalar(select(func.coalesce(func.max(ScenarioVersion.version), 0) + 1)
                           .where(ScenarioVersion.scenario_id == scenario_id))
+
+
+def get_pinned_scenario_version(session: Session, version_id: UUID) -> ScenarioVersion | None:
+    return session.get(ScenarioVersion, version_id)
 
 
 def catalog_candidates(session: Session, *, approval: dict, tags: tuple[str, ...], metadata: dict,
