@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, FilePath, SecretStr, field_validator, model_validator
+from pydantic import AnyHttpUrl, Field, FilePath, SecretStr, field_validator, model_validator
 from urllib.parse import urlsplit
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
@@ -52,6 +52,21 @@ class Settings(DatabaseSettings):
 
     supabase_url: str = ""
     supabase_jwt_audience: Literal["authenticated"] = "authenticated"
+    cors_allowed_origins: tuple[str, ...] = ()
+
+    @field_validator("cors_allowed_origins")
+    @classmethod
+    def validate_cors_origins(cls, origins: tuple[str, ...]) -> tuple[str, ...]:
+        for origin in origins:
+            url = AnyHttpUrl(origin)
+            if (
+                "*" in origin or url.username is not None or url.password is not None
+                or url.path != "/" or url.query is not None or url.fragment is not None
+                or origin != str(url).removesuffix("/")
+                or (url.scheme == "http" and url.host not in {"localhost", "127.0.0.1", "[::1]"})
+            ):
+                raise ValueError("Use an exact HTTPS browser origin or an HTTP loopback origin")
+        return origins
 
     @field_validator("supabase_url")
     @classmethod

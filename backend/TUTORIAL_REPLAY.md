@@ -98,6 +98,12 @@ evaluator must be deterministic, bounded, and free of external side effects. If
 missing, failing or returning an invalid result, the service returns HTTP 503
 without saving a submission. The default app does not provide a substitute.
 
+### What needs to be supplied for a live tutorial
+
+- **Content team:** Supply a server-side six-stage `TutorialContent` manifest. Each stage needs approved instructor copy, a pinned published scenario version approved for tutorial use, an initial zero-based reveal boundary, and ordered checkpoints with unique IDs. For each checkpoint, provide the public prompt, typed named answer fields and explicit choices where applicable, the completion mode, and any authored reveal boundary. Use `acknowledge` only for checkpoints without answers. Preserve earlier manifests in `TutorialLibrary.archived` while learners have sessions pinned to them.
+- **Sakshi and the content team:** Agree on a private per-checkpoint answer-key and grading-configuration contract, expected answers, and the rules for correctness, eligibility, and public feedback. The existing `CheckpointEvaluator.evaluate(context, answer)` interface receives the pinned checkpoint, stage, content revision, scenario revision, instrument, timeframe, approved server-only configuration and only the candles visible before the action. Supply a deterministic implementation returning `Evaluation` with `correct` and `can_complete`, plus optional approved `feedback_code` and `public_feedback`, and private `validation_codes`. A `correct` checkpoint requires both booleans to be true. An `eligible` checkpoint requires `can_complete`. The assessment evaluator has a separate contract.
+- **Backend deployment:** Supply that evaluator and the current and archived manifests to `create_app(checkpoint_evaluator=..., tutorial_library=...)` in the trusted deployment composition. The standalone default factory has neither approved content nor an evaluator. Agree on how incorrect answers can be retried before rollout. The existing storage holds one evaluated submission per checkpoint.
+
 An advance performs one transition. It reveals the authored prefix if a reveal
 is due; otherwise it opens the next checkpoint or completes the stage. Once a
 stage is verified, the same database transaction calls

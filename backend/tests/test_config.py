@@ -48,3 +48,20 @@ def test_verify_full_uses_explicit_trusted_ca(tmp_path):
     assert Settings(**config, postgres_sslrootcert=certificate).database_url.query == {
         "sslmode": "verify-full", "sslrootcert": str(certificate),
     }
+
+
+def test_cors_allows_explicit_origins_from_environment(monkeypatch):
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", '["https://demo.example.test","http://[::1]:3000"]')
+    settings = Settings(_env_file=None, postgres_db="test", postgres_user="test", postgres_password=token_urlsafe())
+    assert settings.cors_allowed_origins == ("https://demo.example.test", "http://[::1]:3000")
+
+
+@pytest.mark.parametrize("origin", [
+    "*", "https://*.example.test", "null", "https://demo.example.test/", "https://demo.example.test/path",
+    "https://demo.example.test?query=1", "https://demo.example.test#fragment",
+    "https://account:password@demo.example.test", "http://demo.example.test", "https://demo.example.test:443",
+])
+def test_cors_rejects_invalid_browser_origins(origin):
+    with pytest.raises(ValidationError, match="cors_allowed_origins"):
+        Settings(_env_file=None, postgres_db="test", postgres_user="test",
+                 postgres_password=token_urlsafe(), cors_allowed_origins=(origin,))

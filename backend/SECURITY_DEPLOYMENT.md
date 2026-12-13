@@ -54,6 +54,12 @@ Replay and assessment writes already have per-user process-local limits of 30 an
 
 Use the provider's exact database hostname and mounted trusted CA. Configure `POSTGRES_SSLMODE=verify-full` and `POSTGRES_SSLROOTCERT` for the API. Configure their `MIGRATION_` equivalents for migration jobs. The settings require an existing CA file for verification modes. `verify-full` verifies the certificate chain and hostname. Development may keep its current `require` setting pending rollout. Verify the actual production connection succeeds with the expected CA and fails with an untrusted CA or wrong hostname during deployment validation. [PostgreSQL TLS verification](https://www.postgresql.org/docs/current/libpq-ssl.html)
 
+## Browser access
+
+For separate browser and API origins, set `CORS_ALLOWED_ORIGINS` to a JSON array of exact frontend origins. Use HTTPS outside local loopback development. Enter an origin with its scheme, host and nondefault port, without a path or trailing slash. Wildcards and opaque origins are rejected. The API permits preflights for `GET` and `POST` with `Authorization` and `Content-Type`. Browser cookie credentials are disabled. JWT verification and ownership checks still apply to learner requests. [FastAPI CORS](https://fastapi.tiangolo.com/tutorial/cors/)
+
+For same-origin deployment, leave `CORS_ALLOWED_ORIGINS=[]` and route `/api/v1/*` through the frontend HTTPS proxy to FastAPI. Preserve the Authorization header and avoid caching authenticated responses at the edge. Use a single CORS owner to avoid duplicate response headers. See [Frontend integration](FRONTEND_INTEGRATION.md).
+
 ## Rollout and verification
 
 1. Obtain approval for `0005` through `0007`, the restricted database login, and ingress security configuration. Review offline SQL with `python -m alembic upgrade 0004:head --sql`, take a backup, and plan the coordinated cutover. Verify the target revision with the migration credential before changing it.

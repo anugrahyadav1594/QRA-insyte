@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import sessionmaker
 
 from app.api.health import router as health_router
@@ -34,6 +35,14 @@ def create_app(settings: Settings | None = None, *, tutorial_library: TutorialLi
             engine.dispose()
 
     app = FastAPI(title="Insyte API", version="0.1.0", lifespan=lifespan)
+    if settings.cors_allowed_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_allowed_origins,
+            allow_methods=("GET", "POST"),
+            allow_headers=("Authorization", "Content-Type"),
+            expose_headers=("WWW-Authenticate", "Retry-After"),
+        )
     app.state.token_verifier = SupabaseTokenVerifier(settings)
     app.state.tutorial_library = tutorial_library if tutorial_library is not None else TutorialLibrary()
     app.state.checkpoint_evaluator = checkpoint_evaluator
