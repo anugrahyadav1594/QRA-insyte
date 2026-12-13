@@ -9,16 +9,19 @@ from app.api.auth import router as auth_router
 from app.api.progression import router as progression_router
 from app.api.replay import ReplayWriteLimit, router as replay_router
 from app.api.assessment import router as assessment_router
+from app.api.learner_views import router as learner_views_router
 from app.auth import SupabaseTokenVerifier
 from app.config import Settings
 from app.db import create_database_engine
 from app.services.tutorial_content import CheckpointEvaluator, TutorialLibrary
 from app.services.assessment_content import AssessmentContent
+from app.services.learner_views import LearnerPublication
 
 
 def create_app(settings: Settings | None = None, *, tutorial_library: TutorialLibrary | None = None,
                checkpoint_evaluator: CheckpointEvaluator | None = None,
-               assessment_content: AssessmentContent | None = None) -> FastAPI:
+               assessment_content: AssessmentContent | None = None,
+               learner_publication: LearnerPublication | None = None) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
     @asynccontextmanager
@@ -37,9 +40,11 @@ def create_app(settings: Settings | None = None, *, tutorial_library: TutorialLi
     app.state.replay_write_limit = ReplayWriteLimit()
     app.state.assessment_content = assessment_content
     app.state.assessment_write_limit = ReplayWriteLimit(requests=60)
+    app.state.learner_publication = learner_publication or LearnerPublication()
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(progression_router)
     app.include_router(replay_router)
     app.include_router(assessment_router)
+    app.include_router(learner_views_router)
     return app

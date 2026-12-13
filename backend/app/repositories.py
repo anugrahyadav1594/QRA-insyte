@@ -55,11 +55,34 @@ def initialize_level_one_progress(session: Session, user_id: UUID) -> None:
     )
 
 
+def _xp_balance_query(user_id: UUID):
+    return select(func.coalesce(func.sum(XPTransaction.xp_earned), 0)).where(XPTransaction.user_id == user_id)
+
+
 def get_xp_balance(session: Session, user_id: UUID) -> Decimal:
-    return session.scalar(
-        select(func.coalesce(func.sum(XPTransaction.xp_earned), 0))
-        .where(XPTransaction.user_id == user_id)
-    )
+    return session.scalar(_xp_balance_query(user_id))
+
+
+def get_profile_view_state(session: Session, user_id: UUID) -> tuple[LevelProgress | None, Decimal]:
+    # One statement sees a consistent snapshot even while finalization commits.
+    progress, balance = session.execute(
+        select(LevelProgress, _xp_balance_query(user_id).scalar_subquery())
+        .select_from(UserProfile)
+        .outerjoin(LevelProgress, (LevelProgress.user_id == UserProfile.id) & (LevelProgress.level_id == 1))
+        .where(UserProfile.id == user_id)
+    ).one()
+    return progress, balance
+
+
+def get_market_foundations_view_state(session: Session, user_id: UUID):
+    return session.execute(
+        select(LevelProgress.graduated, CodexUnlock.created_at)
+        .select_from(UserProfile)
+        .outerjoin(LevelProgress, (LevelProgress.user_id == UserProfile.id) & (LevelProgress.level_id == 1))
+        .outerjoin(CodexUnlock, (CodexUnlock.user_id == UserProfile.id)
+                   & (CodexUnlock.entry_id == "market-foundations") & (CodexUnlock.level_id == 1))
+        .where(UserProfile.id == user_id)
+    ).one()
 
 
 def get_replay(session: Session, user_id: UUID, replay_id: UUID) -> ReplaySession | None:

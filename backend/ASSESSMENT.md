@@ -225,6 +225,7 @@ token from the existing authentication flow.
 | `POST /attempts/{id}/hint` | Request an authored hint with `position`, `questionId` and UUID `idempotencyKey` |
 | `POST /attempts/{id}/advance` | Perform one authored action using `position` and `questionId` |
 | `POST /attempts/{id}/evaluate` | Grade the submitted collection and finalize its rewards, or retry finalization |
+| `GET /attempts/{id}/result` | Read the owner's finalized grade and historical reward outcome |
 
 The question endpoint supersedes the provisional case-batch submit path.
 `caseIndex` is zero-based; the database case order is one-based. OHLCV follows
@@ -260,4 +261,6 @@ separate synthetic scenario rows. No synthetic data is installed in development.
 Swagger can verify route availability, auth, the eligibility gate and the
 content-unavailable response. An end-to-end live attempt needs approved content
 and historical scenarios. Production release also needs approved migrations.
-The public assessment result, Profile and Codex endpoints remain separate work.
+The protected final result requires a completed attempt with an evaluator result
+and reward receipt. Question-level details require approval for the pinned
+blueprint and question IDs. See [PROFILE_CODEX_API.md](PROFILE_CODEX_API.md).

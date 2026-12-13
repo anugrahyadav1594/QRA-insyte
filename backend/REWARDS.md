@@ -84,11 +84,12 @@ remain readable as completed, and the finalizer does not reconstruct awards.
 
 The private receipt contains the attempt ID, score, previous and new best,
 award, balance, pass, critical flags, graduation at completion, first-time
-graduation, Codex and badge outcomes, and completion time. The assessment API
-continues to return lifecycle state and `rewardsPending` without exposing the
-receipt or any private grading information. Future Profile, Codex, and public
-assessment result endpoints should distinguish the historical receipt from
-current progression and ledger data.
+graduation, Codex and badge outcomes, and completion time. Assessment state
+responses continue to return lifecycle state and `rewardsPending`.
+The owner-only result endpoint projects approved fields from a completed
+attempt's receipt and evaluator result. Profile and Codex use current
+progression and ledger or unlock data. See [PROFILE_CODEX_API.md](PROFILE_CODEX_API.md)
+for the release rules and exact decimal wire format.
 
 ## Independent verification
 

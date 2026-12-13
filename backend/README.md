@@ -97,4 +97,7 @@ provenance, blueprint validation, migration and isolated integration tests.
 See [REWARDS.md](REWARDS.md) for exact XP, graduation, Codex unlocks, and reward
 transaction and retry behavior.
 
+See [PROFILE_CODEX_API.md](PROFILE_CODEX_API.md) for authenticated learner views,
+assessment result release and frontend integration notes.
+
 When adding models, import them in `migrations/env.py` so Alembic sees their metadata. Run `python -m alembic revision --autogenerate -m "describe the change"` using the virtual environment, review the revision, then run `python -m alembic upgrade head`.
