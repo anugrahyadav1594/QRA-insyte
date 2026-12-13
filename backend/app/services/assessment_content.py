@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.level1.assessment import evaluate_assessment
 from app.domain.level1.contracts import (
-    RUBRIC_TOTAL_MARKS, RUBRIC_WEIGHTS, ContentValidationError, EvaluationResponse, RiskInputs, SkillDimension,
+    RUBRIC_TOTAL_MARKS, RUBRIC_WEIGHTS, ContentValidationError, CriticalFlags, EvaluationResponse, RiskInputs, SkillDimension,
 )
 from app.domain.level1.risk import calculate_risk_metrics
 from app.models import ScenarioVersion
@@ -30,6 +30,10 @@ CRITICAL = ("risk_budget", "risk_per_unit", "max_position_size")
 
 class EvaluationError(ValueError):
     """An evaluator response failed its contract."""
+
+
+def assessment_passed(score: Decimal, flags: CriticalFlags) -> bool:
+    return score >= Decimal("80") and all(flags.model_dump().values())
 
 
 class Authored(BaseModel):

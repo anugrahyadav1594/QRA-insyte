@@ -173,13 +173,16 @@ def test_reference_parity(audit_api, audit_content, label, changes, partial, exp
     evaluation = {"position": submitted["position"]}
     pending = move(client, headers, submitted, "evaluate", evaluation)
     assert move(client, headers, submitted, "evaluate", evaluation) == pending
-    assert pending["rewardsPending"] and not any(k in pending for k in ("score", "passed", "result"))
+    assert pending["status"] == "completed" and not pending["rewardsPending"]
+    assert not any(k in pending for k in ("score", "passed", "result", "reward_outcome"))
     with Session(db) as session:
         attempt = session.get(AssessmentAttempt, UUID(state["attemptId"]))
         assert attempt.result == direct_result
         assert attempt.total_score.as_tuple() == Decimal(direct_result["score"]).as_tuple()
         assert all(getattr(attempt, flag) is value for flag, value in direct_result["critical_flags"].items())
         assert attempt.passed is (Decimal(expected) >= 80 and all(direct_result["critical_flags"].values()))
+        assert attempt.progress.best_score == Decimal(expected)
+        assert attempt.progress.graduated is attempt.passed
         submissions = session.scalars(select(Submission).where(Submission.attempt_id == attempt.id)).all()
         assert {row.question_id: row.answer_payload["answer"] for row in submissions} == answers
         assert {row.question_id: row.evaluation_result for row in submissions} == {
@@ -255,7 +258,7 @@ def test_rollback_after_evaluation_flush(audit_api, audit_content, monkeypatch):
         assert len(rows) == len(data["perfect_submissions"])
         assert all(row.evaluation_result is None and row.evaluated_at is None for row in rows)
     monkeypatch.setattr(AssessmentService, "_snapshot", original)
-    assert move(client, headers, submitted, "evaluate", body)["rewardsPending"]
+    assert move(client, headers, submitted, "evaluate", body)["status"] == "completed"
 
 
 def test_selector_skips_incompatible_approved_variant(audit_api, audit_content):

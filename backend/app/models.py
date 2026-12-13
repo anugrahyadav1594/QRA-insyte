@@ -56,7 +56,7 @@ class LevelProgress(Record, Base):
     completed_stages: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list, server_default=text("'{}'::integer[]"))
     current_stage: Mapped[int | None]
     tutorial_completed: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
-    best_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    best_score: Mapped[Decimal | None] = mapped_column(Numeric())
     graduated: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     tutorial_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     graduated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -140,6 +140,10 @@ class AssessmentAttempt(Record, Base):
         CheckConstraint("jsonb_typeof(hint_receipts) = 'array' AND (blueprint IS NULL OR jsonb_array_length(hint_receipts) = hints_used)", name="ck_attempt_hint_receipts"),
         CheckConstraint("blueprint IS NULL OR ((result IS NOT NULL) = (status IN ('evaluated','completed')))", name="ck_attempt_structured_result"),
         CheckConstraint(
+            "reward_outcome IS NULL OR (status = 'completed' AND jsonb_typeof(reward_outcome) = 'object')",
+            name="ck_attempt_reward_outcome",
+        ),
+        CheckConstraint(
             "(status = 'invalidated' AND blueprint IS NOT NULL AND submitted_at IS NOT NULL AND completed_at IS NULL "
             "AND invalidated_at IS NOT NULL AND invalidation_reason IS NOT NULL AND invalidation_reason = 'invalid_assessment_content') OR "
             "(status <> 'invalidated' AND invalidated_at IS NULL AND invalidation_reason IS NULL)",
@@ -156,6 +160,7 @@ class AssessmentAttempt(Record, Base):
     total_score: Mapped[Decimal | None] = mapped_column(Numeric())
     blueprint: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     result: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    reward_outcome: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     hint_receipts: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     hints_used: Mapped[int] = mapped_column(default=0, server_default="0")
     passed: Mapped[bool | None]
@@ -241,17 +246,18 @@ class XPTransaction(Record, Base):
         ForeignKeyConstraint(["attempt_id", "user_id", "level_id"], ["insyte.assessment_attempts.id", "insyte.assessment_attempts.user_id", "insyte.assessment_attempts.level_id"]),
         CheckConstraint("assessment_score BETWEEN 0 AND 100 AND previous_best_score BETWEEN 0 AND 100 AND new_best_score BETWEEN 0 AND 100", name="ck_xp_scores"),
         CheckConstraint("new_best_score >= previous_best_score AND xp_earned >= 0 AND xp_balance >= xp_earned", name="ck_xp_nonnegative"),
+        CheckConstraint("xp_earned < 'Infinity'::numeric AND xp_balance < 'Infinity'::numeric", name="ck_xp_finite"),
         CheckConstraint("length(idempotency_key) > 0", name="ck_xp_key"),
         {"schema": SCHEMA},
     )
     user_id: Mapped[UUID] = mapped_column(index=True)
     level_id: Mapped[int] = mapped_column(default=1, server_default="1")
     attempt_id: Mapped[UUID]
-    assessment_score: Mapped[Decimal] = mapped_column(Numeric(5, 2))
-    previous_best_score: Mapped[Decimal] = mapped_column(Numeric(5, 2))
-    new_best_score: Mapped[Decimal] = mapped_column(Numeric(5, 2))
-    xp_earned: Mapped[Decimal] = mapped_column(Numeric(12, 2))
-    xp_balance: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    assessment_score: Mapped[Decimal] = mapped_column(Numeric())
+    previous_best_score: Mapped[Decimal] = mapped_column(Numeric())
+    new_best_score: Mapped[Decimal] = mapped_column(Numeric())
+    xp_earned: Mapped[Decimal] = mapped_column(Numeric())
+    xp_balance: Mapped[Decimal] = mapped_column(Numeric())
     idempotency_key: Mapped[str] = mapped_column(String(128))
     attempt: Mapped[AssessmentAttempt] = relationship()
 

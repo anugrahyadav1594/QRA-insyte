@@ -160,13 +160,13 @@ def test_full_flow_with_actual_evaluator_and_reward_boundary(assessment_api):
         assert len(rows) == len(data["perfect_submissions"]) and all(row.evaluation_result is None for row in rows)
     evaluate = {"position": submitted["position"]}
     result = move(client, headers, submitted, "evaluate", evaluate)
-    assert result["rewardsPending"] and result["status"] == "evaluated"
-    assert move(client, headers, submitted, "evaluate", evaluate) == result == start(client, headers)
+    assert not result["rewardsPending"] and result["status"] == "completed"
+    assert move(client, headers, submitted, "evaluate", evaluate) == result
     assert all(key not in json.dumps(result) for key in ("score", "answer_key", "risk_budget", "grading", "correct"))
     with Session(db) as session, session.begin():
-        service = engine.AssessmentService(session, CurrentUser(user), None)
-        progress, attempt, graded = service.for_reward_finalization(attempt_id)
-        assert progress.state == "assessment_in_progress" and not progress.graduated
+        attempt = session.get(AssessmentAttempt, attempt_id)
+        graded = engine.EvaluationResponse.model_validate(attempt.result)
+        assert attempt.progress.state == "graduated" and attempt.progress.graduated
         assert attempt.result["rubric_version"] == data["rubric_version"]
         assert attempt.total_score == graded.score == Decimal("100")
         assert all(graded.critical_flags.model_dump().values()) and attempt.passed
@@ -267,11 +267,10 @@ def test_slot_selection_and_explicit_retry_fallback(assessment_api):
     first = finish(client, headers, start(client, headers), data["perfect_submissions"])
     move(client, headers, first, "evaluate", {"position": first["position"]})
     last_id = UUID(first["attemptId"])
-    with Session(db) as session, session.begin():
-        # Simulate a future reward service marking an evaluated attempt complete.
+    with Session(db) as session:
         previous = session.get(AssessmentAttempt, last_id)
         used = {case.scenario_id for case in previous.cases}
-        previous.status, previous.completed_at = "completed", engine.now()
+        assert previous.status == "completed"
     assert client.post(f"{BASE}/attempts", headers=headers).status_code == 409
     with Session(db) as session, session.begin():
         service = engine.AssessmentService(session, CurrentUser(user), content)

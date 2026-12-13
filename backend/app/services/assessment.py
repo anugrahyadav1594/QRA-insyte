@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from decimal import Decimal
 from hashlib import sha256
 from itertools import product
 from uuid import UUID
@@ -19,8 +18,8 @@ from app.schemas.assessment import (
     StartAssessment, SubmitQuestion,
 )
 from app.services.assessment_content import (
-    AssessmentContent, CaseContent, PinnedBlueprint, Question, evaluate_pinned, preflight, validate_learner_numeric,
-    validate_result,
+    AssessmentContent, CaseContent, PinnedBlueprint, Question, assessment_passed, evaluate_pinned, preflight,
+    validate_learner_numeric, validate_result,
 )
 from app.services.assessment_precision import ContentError, NumericInputError
 from app.services.candles import CatalogError
@@ -253,6 +252,8 @@ class AssessmentService:
                 actions.append("hint")
         elif attempt.status == "submitted":
             actions.append("evaluate")
+        elif attempt.status == "evaluated":
+            actions.append("evaluate")
         return AssessmentState(attemptId=attempt.id, status=attempt.status, position=self._position(attempt, cursor),
                                caseIndex=cursor.assignment.case_order - 1 if cursor else None,
                                questionId=cursor.question.id if cursor else None, promptId=cursor.question.id if cursor else None,
@@ -332,9 +333,12 @@ class AssessmentService:
 
     def evaluate(self, attempt_id: UUID, command: AssessmentPosition) -> AssessmentState:
         attempt = self._owned(attempt_id)
-        if command.position != self._position(attempt, None, status="submitted"):
+        positions = {self._position(attempt, None, status="submitted")}
+        if attempt.status in ("evaluated", "completed"):
+            positions.update(self._position(attempt, None, status=status) for status in ("evaluated", attempt.status))
+        if command.position not in positions:
             raise conflict()
-        if attempt.status in ("evaluated", "invalidated"):
+        if attempt.status in ("evaluated", "completed", "invalidated"):
             return self._snapshot(attempt)
         if attempt.status != "submitted":
             raise conflict()
@@ -358,7 +362,7 @@ class AssessmentService:
         attempt.total_score = result.score
         for field, value in result.critical_flags.model_dump().items():
             setattr(attempt, field, value)
-        attempt.passed = result.score >= Decimal("80") and all(result.critical_flags.model_dump().values())
+        attempt.passed = assessment_passed(result.score, result.critical_flags)
         attempt.status = "evaluated"
         attempt.evaluated_at = now()
         question_results = {item.question_id: item.model_dump(mode="json") for item in result.question_results}
@@ -385,14 +389,26 @@ class AssessmentService:
         return self._snapshot(attempt)
 
     def for_reward_finalization(self, attempt_id: UUID) -> tuple[LevelProgress, AssessmentAttempt, EvaluationResponse]:
-        """Internal only. Future reward callers use these locked records in the same transaction."""
+        """Return the locked prerequisites for an eligible reward transaction."""
         attempt = self._owned(attempt_id)
+        return repo.get_progress(self.db, self.user.id, for_update=True), attempt, self.verified_reward_result(attempt)
+
+    def verified_reward_result(self, attempt: AssessmentAttempt) -> EvaluationResponse:
+        """Read and reconcile a persisted result for an already locked, owned attempt."""
         if attempt.status != "evaluated" or attempt.result is None:
             raise conflict()
-        blueprint, _ = self._blueprint(attempt)
-        result = EvaluationResponse.model_validate(attempt.result)
-        validate_result(blueprint, result)
-        return repo.get_progress(self.db, self.user.id, for_update=True), attempt, result
+        blueprint, cases = self._blueprint(attempt)
+        try:
+            result = EvaluationResponse.model_validate(attempt.result)
+            validate_result(blueprint, result)
+        except (ValueError, ArithmeticError, TypeError):
+            raise AssessmentError(409, "Persisted assessment evaluation is inconsistent") from None
+        if (attempt.result != result.model_dump(mode="json") or result.score != attempt.total_score
+                or any(getattr(attempt, name) is not flag for name, flag in result.critical_flags.model_dump().items())
+                or attempt.passed is not assessment_passed(result.score, result.critical_flags)
+                or attempt.evaluated_at is None or any(case.status != "evaluated" for case in cases)):
+            raise AssessmentError(409, "Persisted assessment evaluation is inconsistent")
+        return result
 
 
 def validate_answer(cursor: Cursor, answer) -> None:

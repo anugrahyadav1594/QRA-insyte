@@ -1,5 +1,6 @@
 from typing import Literal
 from enum import StrEnum
+from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -26,7 +27,7 @@ class StageSummary(BaseModel):
 
 
 class ProgressionResponse(BaseModel):
-    # Camel-case fields preserve the existing frontend ProgressionSnapshot contract.
+    # Monetary and score values serialize as decimal strings.
     levelId: Literal[1] = 1
     state: ProgressionState
     stages: list[StageSummary] = Field(min_length=6, max_length=6)
@@ -37,8 +38,8 @@ class ProgressionResponse(BaseModel):
     tutorialCompleted: bool
     assessmentEligible: bool
     assessmentLockReason: Literal["tutorial_incomplete", "assessment_in_progress", "assessment_not_available"] | None
-    bestScore: float | None = Field(ge=0, le=100)
+    bestScore: Decimal | None = Field(ge=0, le=100)
     graduated: bool
-    xpBalance: float = Field(ge=0)
+    xpBalance: Decimal = Field(ge=0)
     learningObjective: str = "Understand charts, market structure, price levels, breakouts and risk management."
     estimatedDurationMinutes: Literal[24] = 24

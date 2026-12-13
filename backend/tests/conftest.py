@@ -14,7 +14,7 @@ from app.db import create_database_engine
 
 
 @contextmanager
-def isolated_storage_engine():
+def isolated_storage_engine(revision="head"):
     if os.getenv("INSYTE_RUN_DB_TESTS") != "1":
         pytest.skip("Set INSYTE_RUN_DB_TESTS=1 to run isolated PostgreSQL tests")
     engine = create_database_engine(Settings())
@@ -24,7 +24,7 @@ def isolated_storage_engine():
         with engine.begin() as connection:
             connection.execute(text(f'CREATE SCHEMA "{schema}"'))
             config.attributes.update(connection=connection, test_schema=schema)
-            command.upgrade(config, "head")
+            command.upgrade(config, revision)
         yield engine.execution_options(schema_translate_map={"insyte": schema}), schema
     finally:
         # The name is generated here and never read from a user/database setting.

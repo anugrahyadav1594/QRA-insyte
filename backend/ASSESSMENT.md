@@ -141,19 +141,13 @@ submitted values in PostgreSQL JSONB and reach the evaluator unchanged. The
 learner grid does not constrain the evaluator's Decimal context, authored ATR
 and tolerance calculations, partial marks or final scores.
 
-### Reward storage recommendation
+### Reward storage and display
 
-Checklist scoring and precision need no schema change. Terminal invalidation
-requires migration `0005`. Before implementing reward writes, change the
-existing `level_progress.best_score` and the XP ledger's `assessment_score`,
-`previous_best_score`, `new_best_score`, `xp_earned` and `xp_balance` from
-fixed two-decimal types to PostgreSQL `NUMERIC` without a scale. Preserve current
-constraints and existing data. Compare exact scores, determine pass from the
-exact score and flags, and compute the differential XP before formatting.
-Use strings for exact values transmitted to clients. Round only display copies
-according to a product-approved rule that cannot show a misleading passing
-threshold. Display the pass status independently and show more precision when
-a rounded score would obscure a threshold.
+Migration `0006` makes best scores, XP ledger amounts and balances exact
+PostgreSQL `NUMERIC` values without a fixed scale. The existing exact assessment
+score remains the source of pass, graduation and XP calculations. Progression
+score and XP fields serialize as decimal strings. Frontend display rounding must
+never determine graduation eligibility. See [REWARDS.md](REWARDS.md).
 
 ## Database and state
 
@@ -183,12 +177,15 @@ commands return the current saved snapshot without consuming another action.
 Conflicting key reuse and stale positions are rejected.
 
 Attempt states are `created → in_progress → submitted → evaluated → completed`.
-An evaluated attempt stays pending and blocks retries. The internal
-`AssessmentService.for_reward_finalization` interface returns the locked attempt,
-progress and validated result for a future reward transaction. It does not mark
-completion or release results. A genuine retry after completion requires the
-last completed attempt ID and starts all three cases from the beginning.
-Graduation remains intact for previously graduated users.
+The evaluation route commits grading first and then runs the reward finalizer
+in a separate transaction. That second transaction writes the ledger, best score,
+progression, any Codex unlock, and an immutable historical receipt before marking
+the attempt completed. If it fails, the attempt stays evaluated and blocks new
+attempts. Retry the same route with the original or current position to finish
+the saved evaluation. The response reports completion or a pending reward state.
+It does not release the detailed grade or reward receipt. A genuine retry after
+completion requires the latest terminal attempt ID and starts all three cases
+from the beginning. Graduation remains permanent.
 
 For an already submitted attempt, an infrastructure failure, unexpected
 exception or invalid evaluator response returns HTTP 503. The submitted state
@@ -227,7 +224,7 @@ token from the existing authentication flow.
 | `POST /attempts/{id}/questions` | Commit `answer` with `position`, `questionId` and UUID `idempotencyKey` |
 | `POST /attempts/{id}/hint` | Request an authored hint with `position`, `questionId` and UUID `idempotencyKey` |
 | `POST /attempts/{id}/advance` | Perform one authored action using `position` and `questionId` |
-| `POST /attempts/{id}/evaluate` | Grade the complete collection using its `position` |
+| `POST /attempts/{id}/evaluate` | Grade the submitted collection and finalize its rewards, or retry finalization |
 
 The question endpoint supersedes the provisional case-batch submit path.
 `caseIndex` is zero-based; the database case order is one-based. OHLCV follows
@@ -262,5 +259,5 @@ flow exercises the actual evaluator with the upstream reference inputs and uses
 separate synthetic scenario rows. No synthetic data is installed in development.
 Swagger can verify route availability, auth, the eligibility gate and the
 content-unavailable response. An end-to-end live attempt needs approved content
-and historical scenarios. Release of learner scores and any XP, graduation,
-Profile or Codex updates requires the future reward and result-release workflow.
+and historical scenarios. Production release also needs approved migrations.
+The public assessment result, Profile and Codex endpoints remain separate work.

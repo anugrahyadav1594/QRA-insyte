@@ -41,21 +41,16 @@ def test_confirmed_failure_is_terminal_preserves_state_and_releases_retry(
     # Pack multiple full attempts into one test without exercising the independent throttle.
     app.state.assessment_write_limit = ReplayWriteLimit(requests=120)
     data, next_content = audit_content[0]
-    user_id = unlock(client, headers, db, graduated=graduated)
+    user_id = unlock(client, headers, db)
     previous = None
     if graduated:
         # Set up a completed historical attempt and rewards to verify their preservation.
         correct = finish(client, headers, start(client, headers), data["perfect_submissions"])
         move(client, headers, correct, "evaluate", {"position": correct["position"]})
         previous = UUID(correct["attemptId"])
-        with Session(db) as session, session.begin():
+        with Session(db) as session:
             attempt = session.get(AssessmentAttempt, previous)
-            attempt.status = "completed"
-            attempt.completed_at = orchestration.now()
-            attempt.progress.best_score = 100
-            session.add(XPTransaction(user_id=user_id, attempt_id=previous, assessment_score=100, previous_best_score=0,
-                                      new_best_score=100, xp_earned=100, xp_balance=100, idempotency_key=str(uuid4())))
-            session.add(CodexUnlock(user_id=user_id, source_attempt_id=previous))
+            assert attempt.status == "completed" and attempt.progress.graduated
     submitted = start_ungradable(client, app, headers, db, monkeypatch, initial_retry=previous)
     attempt_id = UUID(submitted["attemptId"])
     with Session(db) as session:
@@ -195,7 +190,7 @@ def test_parallel_retry_cannot_invalidate_a_successfully_graded_attempt(audit_ap
         results = list(workers.map(lambda _: move(client, headers, submitted, "evaluate",
                                                  {"position": submitted["position"]}), range(2)))
     assert calls == 1 and results[0] == results[1]
-    assert results[0]["status"] == "evaluated" and results[0]["invalidationReason"] is None
+    assert results[0]["status"] == "completed" and results[0]["invalidationReason"] is None
 
 
 def test_v2_requires_matching_rubric_and_exact_authored_distractors(audit_api, audit_content):

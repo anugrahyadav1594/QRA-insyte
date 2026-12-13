@@ -91,7 +91,7 @@ def list_stage_submissions(session: Session, replay: ReplaySession) -> dict[int,
 def get_attempt(session: Session, user_id: UUID, attempt_id: UUID, *, for_update: bool = False) -> AssessmentAttempt | None:
     query = select(AssessmentAttempt).where(AssessmentAttempt.id == attempt_id, AssessmentAttempt.user_id == user_id)
     if for_update:
-        query = query.with_for_update()
+        query = query.with_for_update().execution_options(populate_existing=True)
     return session.scalar(query)
 
 
@@ -136,6 +136,12 @@ def get_xp_award(session: Session, user_id: UUID, attempt_id: UUID) -> XPTransac
 
 def list_unlocks(session: Session, user_id: UUID) -> list[CodexUnlock]:
     return list(session.scalars(select(CodexUnlock).where(CodexUnlock.user_id == user_id).order_by(CodexUnlock.created_at)))
+
+
+def get_market_foundations_unlock(session: Session, user_id: UUID) -> CodexUnlock | None:
+    return session.scalar(select(CodexUnlock).where(
+        CodexUnlock.user_id == user_id, CodexUnlock.entry_id == "market-foundations",
+    ).with_for_update())
 
 
 def get_scenario(session: Session, scenario_id: UUID, *, for_update: bool = False) -> Scenario | None:
