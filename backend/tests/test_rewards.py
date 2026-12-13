@@ -260,7 +260,7 @@ def test_invalidated_attempt_is_never_rewardable(audit_api, monkeypatch):
         finalize(db, uid, UUID(submitted["attemptId"]))
 
 
-def test_migrations_0005_and_0006_preserve_existing_records_and_rls():
+def test_migrations_0005_through_0007_preserve_existing_records_and_rls():
     with isolated_storage_engine("0004") as (db, schema):
         uid, pid, aid, xid = (uuid4() for _ in range(4))
         setup = {"uid": uid, "pid": pid, "aid": aid, "xid": xid}
@@ -296,3 +296,8 @@ def test_migrations_0005_and_0006_preserve_existing_records_and_rls():
                 conn.execute(text(f"""INSERT INTO "{schema}".xp_transactions(id,user_id,attempt_id,assessment_score,
                     previous_best_score,new_best_score,xp_earned,xp_balance,idempotency_key)
                     VALUES (:xid,:uid,:aid,65.25,0,65.25,CAST(:bad AS numeric),CAST(:bad AS numeric),'synthetic-nonfinite-xp')"""), params)
+        with db.begin() as conn:
+            cfg.attributes.update(connection=conn, test_schema=schema)
+            alembic.upgrade(cfg, "0007")
+            assert conn.scalar(text(f'SELECT version_num FROM "{schema}".alembic_version')) == "0007"
+            assert conn.scalar(text(f'SELECT xp_balance FROM "{schema}".xp_transactions WHERE id=:xid'), setup) == Decimal("65.25")

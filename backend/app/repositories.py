@@ -164,7 +164,7 @@ def list_unlocks(session: Session, user_id: UUID) -> list[CodexUnlock]:
 def get_market_foundations_unlock(session: Session, user_id: UUID) -> CodexUnlock | None:
     return session.scalar(select(CodexUnlock).where(
         CodexUnlock.user_id == user_id, CodexUnlock.entry_id == "market-foundations",
-    ).with_for_update())
+    ))
 
 
 def get_scenario(session: Session, scenario_id: UUID, *, for_update: bool = False) -> Scenario | None:

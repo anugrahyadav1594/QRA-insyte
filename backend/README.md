@@ -19,6 +19,7 @@ Install Python 3.11 or newer. Run the following from the repository root in Powe
 cd backend
 python -m venv .venv
 Copy-Item .env.example .env
+Copy-Item .env.migrations.example .env.migrations
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 ```
 
@@ -28,7 +29,7 @@ On macOS or Linux, use `python3 -m venv .venv`, `cp .env.example .env`, and `.ve
 
 For a hosted PostgreSQL database, copy the host, port, database name, and login from the provider's connection details into `backend/.env`. Fill in `POSTGRES_PASSWORD` with the database password. For Supabase, use **Connect → Direct connection**, or **Session pooler** if your network is IPv4-only. Use the SQL connection details from the dashboard. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
 
-Set `POSTGRES_SSLMODE=require` to require TLS for a hosted connection, or use `verify-full` with your provider's CA certificate configured through `PGSSLROOTCERT` for server identity verification. [PostgreSQL TLS documentation](https://www.postgresql.org/docs/current/libpq-ssl.html)
+Use `POSTGRES_SSLMODE=verify-full` with the provider's trusted CA in `POSTGRES_SSLROOTCERT` for deployment. Existing hosted development can use `require`. Configure the separately scoped migration connection in `.env.migrations`. [Security and deployment](SECURITY_DEPLOYMENT.md)
 
 For a local PostgreSQL server, use an existing development database or connect with an administrative role in `psql` and create one. Replace `your_local_role` with the login name you want and enter a password when prompted.
 
@@ -38,7 +39,7 @@ CREATE ROLE your_local_role LOGIN;
 CREATE DATABASE insyte OWNER your_local_role;
 ```
 
-For the local database, set `POSTGRES_USER` and `POSTGRES_PASSWORD` to the login you created and adjust `POSTGRES_HOST`, `POSTGRES_PORT`, and `POSTGRES_DB` as needed. Environment variables take precedence over `.env`. The local `.env` is ignored by Git.
+For the local database, supply the owner login through `MIGRATION_POSTGRES_*`. After migration, provision a dedicated API login and apply the runtime grants before supplying `POSTGRES_*` to FastAPI. Environment variables take precedence over the ignored local environment files. [Runtime role setup](SECURITY_DEPLOYMENT.md#database-identities-and-runtime-access)
 
 ### Run the API
 
@@ -51,12 +52,13 @@ From `backend/`, apply migrations once a database is available, then start the A
 
 With the database settings filled in, the Uvicorn command can also run on its own while PostgreSQL is offline.
 
-Open [Swagger UI](http://127.0.0.1:8000/docs) to run either health check. The [OpenAPI schema](http://127.0.0.1:8000/openapi.json) is also available.
+Run the health checks in [Swagger UI](http://127.0.0.1:8000/docs). The [OpenAPI schema](http://127.0.0.1:8000/openapi.json) is also available.
 
 | Endpoint | Expected result |
 | --- | --- |
 | `GET /health` | HTTP 200 with `{"status":"ok"}` when the API is running, even if PostgreSQL is offline. |
 | `GET /health/db` | HTTP 200 with `{"status":"ok"}` after a real PostgreSQL `SELECT 1`. Returns HTTP 503 with `{"detail":"Database unavailable"}` if the probe fails. |
+| `GET /health/ready` | HTTP 200 if the database revision matches the packaged Alembic head. Returns HTTP 503 if connectivity, permissions, or the revision check fail. |
 
 If the database probe fails, check the PostgreSQL service, the configured host and port, and the role's login and database access. Uvicorn logs HTTP requests and the application logs the type of database error on the server.
 
@@ -67,7 +69,7 @@ If the database probe fails, check the PostgreSQL service, the configured host a
 .\.venv\Scripts\python.exe -m alembic current
 ```
 
-The basic tests substitute database sessions. For a live database check, use `GET /health/db`. After applying all migrations, `alembic current` should report revision `0006` at head. Review the assessment recovery and reward rollout before upgrading a shared database.
+The basic tests substitute database sessions. For a live database check, use `GET /health/db`. Compare `alembic current` with `alembic heads`, or use `GET /health/ready` to verify compatibility with the running application. Review [the rollout plan](SECURITY_DEPLOYMENT.md#rollout-and-verification) before upgrading a shared database.
 
 Application models and repository operations are in `app/models.py` and
 `app/repositories.py`. See [the storage design](STORAGE.md) for table relationships,

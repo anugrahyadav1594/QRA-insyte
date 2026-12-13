@@ -263,7 +263,9 @@ class AssessmentService:
                                visibleCandles=visible, submitted=bool(cursor and cursor.submission),
                                hintsRemaining=3 - attempt.hints_used, activeHintText=hint["text"] if hint else None,
                                allowedActions=actions, rewardsPending=attempt.status == "evaluated",
-                               invalidationReason=attempt.invalidation_reason, invalidatedAt=attempt.invalidated_at)
+                               invalidationReason=attempt.invalidation_reason,
+                               invalidatedAt=(attempt.invalidated_at.astimezone(timezone.utc)
+                                              if attempt.invalidated_at is not None else None))
 
     def submit(self, attempt_id: UUID, command: SubmitQuestion) -> AssessmentState:
         attempt = self._owned(attempt_id)

@@ -7,6 +7,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.api.health import expected_schema_heads
 from app.db import get_session
 from app.main import create_app
 
@@ -72,3 +73,30 @@ def test_swagger_and_openapi_expose_health_checks(client):
     paths = schema.json()["paths"]
     assert "200" in paths["/health"]["get"]["responses"]
     assert "503" in paths["/health/db"]["get"]["responses"]
+    assert "503" in paths["/health/ready"]["get"]["responses"]
+
+
+@pytest.mark.parametrize("revision, expected", [
+    (None, 200), (("0004",), 503), (("unknown",), 503), ((), 503), (("unknown", None), 503),
+])
+def test_readiness_requires_exact_packaged_revision(client, revision, expected):
+    session = Mock(spec=Session)
+    session.scalars.return_value = [
+        expected_schema_heads()[0] if item is None else item
+        for item in (revision if revision is not None else (None,))
+    ]
+    client.app.dependency_overrides[get_session] = lambda: session
+    response = client.get("/health/ready")
+    assert response.status_code == expected
+    assert response.json() == ({"status": "ok"} if expected == 200 else {"detail": "Database schema is not ready"})
+    assert "public.alembic_version" in str(session.scalars.call_args.args[0])
+
+
+def test_readiness_handles_unavailable_database_without_leaking_details(client, caplog):
+    session = Mock(spec=Session)
+    session.scalars.side_effect = OperationalError(None, None, RuntimeError("private connection information"))
+    client.app.dependency_overrides[get_session] = lambda: session
+    response = client.get("/health/ready")
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Database schema is not ready"}
+    assert "private connection information" not in caplog.text

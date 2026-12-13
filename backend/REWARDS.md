@@ -102,9 +102,11 @@ $env:INSYTE_RUN_DB_TESTS = '1'
 ```
 
 The suite uses isolated PostgreSQL schemas and removes them afterward. It
-exercises committed `0004` data through `0005` and `0006`, evaluator parity,
+exercises committed `0004` data through `0007`, evaluator parity,
 receipt stability, concurrent requests, and rollback after reward writes.
-No fixtures are loaded into development. Review and approve both migrations
+Revision `0007` requires reward eligibility at insertion and a matching
+assessment completion in the same transaction. See [Security and deployment](SECURITY_DEPLOYMENT.md).
+No fixtures are loaded into development. Review and approve pending migrations
 before applying them to Supabase development or shipping the updated server.
 Live learner rollout also requires approved historical scenarios, assessment
 content, and the outstanding grading and recovery policy reviews.

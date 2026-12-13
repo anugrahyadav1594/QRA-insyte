@@ -2,14 +2,13 @@ from logging.config import fileConfig
 
 from alembic import context
 
-from app.config import Settings
+from app.config import MigrationSettings
 from app.db import Base, create_database_engine
 from app import models  # Register application metadata for autogeneration.
 
 if context.config.config_file_name is not None:
     fileConfig(context.config.config_file_name, disable_existing_loggers=False)
 
-settings = Settings()
 target_metadata = Base.metadata
 
 
@@ -30,14 +29,14 @@ def configure(connection=None, **kwargs):
         target_metadata=target_metadata,
         include_schemas=True,
         include_name=include_name,
-        version_table_schema=context.config.attributes.get("test_schema"),
+        version_table_schema=context.config.attributes.get("test_schema", "public"),
         **kwargs,
     )
 
 
 def run_migrations_offline() -> None:
     configure(
-        url=settings.database_url,
+        url="postgresql+psycopg://",
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
@@ -52,7 +51,7 @@ def run_migrations_online() -> None:
         with context.begin_transaction():
             context.run_migrations()
         return
-    engine = create_database_engine(settings)
+    engine = create_database_engine(MigrationSettings())
     try:
         with engine.connect() as connection:
             configure(connection=connection)

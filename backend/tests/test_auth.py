@@ -21,7 +21,7 @@ from app.config import Settings
 from app.main import create_app
 from app.models import UserProfile
 from app import repositories as repo
-from test_storage import user_progress, attempt
+from test_storage import complete_for_constraints, evaluated_for_constraints, user_progress
 from app.models import ReplaySession, Submission, XPTransaction, CodexUnlock
 
 
@@ -254,14 +254,16 @@ def test_identity_mapping_preserves_existing_profiles(db):
 def test_cross_user_authorization(db):
     owner, _ = user_progress(db)
     intruder, _ = user_progress(db)
-    parent = attempt(db, owner)
+    parent = evaluated_for_constraints(db, owner)
     replay = ReplaySession(user_id=owner.id, content_version="test", current_stage=1)
     repo.store(db, replay)
     repo.store(db, Submission(user_id=owner.id, replay_session_id=replay.id, stage=1,
                             checkpoint=0, answer_payload={}, idempotency_key="owned"))
-    repo.store(db, XPTransaction(user_id=owner.id, attempt_id=parent.id, assessment_score=0,
-               previous_best_score=0, new_best_score=0, xp_earned=0, xp_balance=0, idempotency_key="award"))
+    xp = XPTransaction(user_id=owner.id, attempt_id=parent.id, assessment_score=80,
+                       previous_best_score=0, new_best_score=80, xp_earned=80, xp_balance=80, idempotency_key="award")
+    repo.store(db, xp)
     repo.store(db, CodexUnlock(user_id=owner.id, source_attempt_id=parent.id))
+    complete_for_constraints(db, parent, xp, unlocked=True)
     access = OwnedRecords(db, CurrentUser(intruder.id))
     assert access.profile().id == intruder.id
     assert access.progress().user_id == intruder.id

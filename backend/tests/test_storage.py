@@ -31,7 +31,7 @@ def attempt(db, user=None):
     return record
 
 
-def version(db, published=True):
+def version(db, published=True, assessment_approved=False):
     scenario = Scenario()
     repo.store(db, scenario)
     # Structural sentinel data exercises constraints. It represents no market,
@@ -39,7 +39,9 @@ def version(db, published=True):
     record = ScenarioVersion(
         scenario_id=scenario.id, version=1, instrument="TEST_ONLY",
         timeframe="TEST_ONLY", source="isolated test fixture",
-        provenance={"test_only": True}, candles=[{"test_only": True}],
+        provenance={"test_only": True, **({"catalog_approval": {"policy": 1, "uses": ["assessment"]}}
+                                           if assessment_approved else {})},
+        candles=[{"test_only": True}],
         answer_key={"test_only": True}, grading_config={"test_only": True},
         status="published" if published else "draft",
         validation_status="validated", usage_rights_status="approved",
@@ -58,6 +60,43 @@ def case(db, parent, content, order=1):
     return record
 
 
+def evaluated_for_constraints(db, user, *, score=80, passed=True):
+    """Synthetic storage-only rows. Application reward tests run the real evaluator."""
+    record = AssessmentAttempt(user_id=user.id, scenario_set_version="test-only", blueprint={"test_only": True})
+    repo.store(db, record)
+    for order in range(1, 4):
+        case(db, record, version(db, assessment_approved=True), order)
+    record.status = "in_progress"
+    db.flush()
+    record.status = "submitted"
+    record.submitted_at = datetime.now(timezone.utc)
+    db.flush()
+    record.status = "evaluated"
+    record.total_score = score
+    record.result = {"test_only": True}
+    record.passed = passed
+    record.risk_budget_correct = passed
+    record.risk_per_unit_correct = record.max_position_size_correct = True
+    record.evaluated_at = datetime.now(timezone.utc)
+    db.flush()
+    return record
+
+
+def complete_for_constraints(db, parent, xp, *, unlocked):
+    parent.status = "completed"
+    parent.completed_at = datetime.now(timezone.utc)
+    parent.reward_outcome = {
+        "attempt_id": str(parent.id),
+        "score": str(xp.assessment_score),
+        "previous_best": str(xp.previous_best_score),
+        "best_score": str(xp.new_best_score),
+        "xp_earned": str(xp.xp_earned),
+        "xp_balance": str(xp.xp_balance),
+        "market_foundations_unlocked_this_attempt": unlocked,
+    }
+    db.flush()
+
+
 def invalid(db, action):
     with pytest.raises(IntegrityError):
         with db.begin_nested():
@@ -72,7 +111,7 @@ def test_migrated_structure_matches_models(storage_engine):
         inspector = inspect(conn)
         expected = {table.name for table in Base.metadata.tables.values()}
         assert set(inspector.get_table_names(schema=schema)) == expected | {"alembic_version"}
-        assert conn.scalar(text(f'SELECT version_num FROM "{schema}".alembic_version')) == "0006"
+        assert conn.scalar(text(f'SELECT version_num FROM "{schema}".alembic_version')) == "0007"
         for table in Base.metadata.tables.values():
             assert {c["name"] for c in inspector.get_columns(table.name, schema)} == set(table.columns.keys())
             assert len(inspector.get_foreign_keys(table.name, schema)) == len(table.foreign_key_constraints)
@@ -195,22 +234,25 @@ def test_submissions_cannot_cross_users_or_cases(db):
 
 
 def test_duplicate_xp_unlocks_and_ownership(db):
-    parent = attempt(db)
+    owner, _ = user_progress(db)
+    parent = evaluated_for_constraints(db, owner)
     other = attempt(db)
     def award(attempt_id=parent.id, user_id=parent.user_id, key="award"):
-        record = XPTransaction(user_id=user_id, attempt_id=attempt_id, assessment_score=65,
-              previous_best_score=0, new_best_score=65, xp_earned=65, xp_balance=65, idempotency_key=key)
+        record = XPTransaction(user_id=user_id, attempt_id=attempt_id, assessment_score=80,
+              previous_best_score=0, new_best_score=80, xp_earned=80, xp_balance=80, idempotency_key=key)
         repo.store(db, record)
         return record
     invalid(db, lambda: award(user_id=other.user_id))
-    award()
+    xp = award()
     invalid(db, lambda: award(key="different"))
     invalid(db, lambda: award(attempt_id=other.id, user_id=other.user_id))
     unlock = CodexUnlock(user_id=parent.user_id, source_attempt_id=parent.id)
     repo.store(db, unlock)
     invalid(db, lambda: repo.store(db, CodexUnlock(user_id=parent.user_id, source_attempt_id=parent.id)))
     invalid(db, lambda: repo.store(db, CodexUnlock(user_id=other.user_id, source_attempt_id=parent.id)))
-    assert repo.get_xp_award(db, parent.user_id, parent.id).xp_earned == 65
+    complete_for_constraints(db, parent, xp, unlocked=True)
+    db.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
+    assert repo.get_xp_award(db, parent.user_id, parent.id).xp_earned == 80
     assert len(repo.list_unlocks(db, parent.user_id)) == 1
     invalid(db, lambda: db.execute(delete(CodexUnlock).where(CodexUnlock.id == unlock.id)))
     invalid(db, lambda: db.execute(update(XPTransaction).values(xp_earned=0)))
@@ -287,7 +329,8 @@ def test_submission_idempotency_and_checkpoint_uniqueness(db):
 
 @pytest.mark.parametrize("field", ["xp_earned", "xp_balance"])
 def test_negative_xp_rejected(db, field):
-    parent = attempt(db)
+    user, _ = user_progress(db)
+    parent = evaluated_for_constraints(db, user, score=0, passed=False)
     record = XPTransaction(user_id=parent.user_id, attempt_id=parent.id, assessment_score=0,
              previous_best_score=0, new_best_score=0, xp_earned=0, xp_balance=0, idempotency_key="negative")
     setattr(record, field, -1)
