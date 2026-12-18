@@ -173,7 +173,7 @@ export function Stage5RiskForm({
       onSubmit={handleSubmit}
       noValidate
       aria-label="Stage 5 Risk Planning Form"
-      className="space-y-5 rounded-xl border border-slate-300 bg-white p-5 text-slate-900 shadow-sm"
+      className="space-y-5 rounded-2xl border-2 border-b-4 border-slate-200 bg-white p-5 text-slate-900"
     >
       <header className="space-y-1">
         <h2 className="text-lg font-bold">Stage 5 — Plan Risk Before a Trade</h2>
@@ -231,7 +231,7 @@ export function Stage5RiskForm({
         type="submit"
         disabled={pending}
         aria-busy={pending}
-        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+        className="inline-flex min-h-[48px] min-w-[44px] items-center justify-center rounded-2xl border-2 border-b-4 border-[#14532d] bg-[#15803d] px-6 py-2.5 text-sm font-extrabold uppercase tracking-wide text-white transition-colors hover:bg-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
       >
         {pending ? 'Submitting…' : 'Submit Risk Plan'}
       </button>

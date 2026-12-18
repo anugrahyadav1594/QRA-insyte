@@ -7,7 +7,13 @@ import {
   type InsyteApiAdapter,
   type TutorialStageState,
 } from '@insyte/api-client';
-import { EmptyState, ErrorState, LoadingState, UnavailableState } from '@insyte/ui';
+import {
+  EmptyState,
+  ErrorState,
+  IconGraduationCap,
+  LoadingState,
+  UnavailableState,
+} from '@insyte/ui';
 import { LEVEL_1_STAGES } from './constants';
 import { Stage5RiskForm, type Stage5RiskFormSubmission } from './Stage5RiskForm';
 
@@ -284,34 +290,54 @@ export function TutorialShell({
   return (
     <section
       aria-label="Tutorial Shell"
-      className="flex min-h-[calc(100dvh-5rem)] flex-col gap-4 pb-28 landscape:max-lg:gap-2 lg:pb-6"
+      className="flex min-h-[calc(100dvh-5rem)] flex-col gap-4 break-words pb-28 landscape:max-lg:gap-2 lg:pb-6"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-700">
-            Stage {tutorial.stageNumber} of {progressionQuery.data.totalStages}
-          </p>
-          <h1 className="text-lg font-bold">
-            {stageMeta ? stageMeta.title : `Stage ${tutorial.stageNumber}`}
-          </h1>
+      {/* Duolingo-style Top Progress Bar + Stage Header */}
+      <header className="space-y-2 rounded-2xl border-2 border-b-4 border-slate-200 bg-white px-4 py-2 text-slate-900 landscape:max-lg:space-y-0 landscape:max-lg:py-1.5">
+        <div
+          aria-hidden="true"
+          className="grid grid-cols-6 gap-1.5 landscape:max-lg:hidden"
+        >
+          {Array.from({ length: progressionQuery.data.totalStages }, (_, i) => {
+            const stageIdx = i + 1;
+            const filled = stageIdx <= tutorial.stageNumber;
+            return (
+              <div
+                key={stageIdx}
+                className={`h-2.5 rounded-full ${
+                  filled ? 'bg-[#15803d]' : 'bg-slate-200'
+                }`}
+              />
+            );
+          })}
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onBackToEntry}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 motion-reduce:transition-none"
-          >
-            Level 1 Overview
-          </button>
-          {tutorial.completed ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-wide text-slate-700">
+              Stage {tutorial.stageNumber} of {progressionQuery.data.totalStages}
+            </p>
+            <h1 className="text-lg font-extrabold">
+              {stageMeta ? stageMeta.title : `Stage ${tutorial.stageNumber}`}
+            </h1>
+          </div>
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onOpenComplete}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md bg-slate-900 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 motion-reduce:transition-none"
+              onClick={onBackToEntry}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-slate-300 bg-white px-3.5 py-2 text-xs font-extrabold text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 motion-reduce:transition-none"
             >
-              Completion Summary
+              Level 1 Overview
             </button>
-          ) : null}
+            {tutorial.completed ? (
+              <button
+                type="button"
+                onClick={onOpenComplete}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-[#14532d] bg-[#15803d] px-3.5 py-2 text-xs font-extrabold text-white transition-colors hover:bg-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 motion-reduce:transition-none"
+              >
+                Completion Summary
+              </button>
+            ) : null}
+          </div>
         </div>
       </header>
 
@@ -321,7 +347,7 @@ export function TutorialShell({
           data-testid="chart-slot"
           role="region"
           aria-label="Chart region"
-          className="order-1 flex min-h-[240px] w-full flex-col justify-center rounded-xl border border-slate-300 bg-white p-2 text-slate-700 sm:p-4 landscape:max-lg:min-h-[72px] landscape:max-lg:p-1 lg:min-h-[480px]"
+          className="order-1 flex min-h-[240px] w-full flex-col justify-center rounded-2xl border-2 border-b-4 border-slate-200 bg-white p-2 text-slate-700 sm:p-4 landscape:max-lg:min-h-[72px] landscape:max-lg:p-1 lg:min-h-[480px]"
         >
           {renderChart ? (
             renderChart({
@@ -355,9 +381,17 @@ export function TutorialShell({
 
         {/* Side / Bottom Panels */}
         <div className="order-2 flex flex-col gap-4 lg:col-start-2">
-          <div className="rounded-xl border border-slate-200 bg-white p-4 text-slate-900">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Instructor Panel</h2>
+          <div className="rounded-2xl border-2 border-b-4 border-sky-300 bg-sky-50/60 p-4 text-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-[#075985] bg-[#0369a1] text-xs font-black text-white"
+                >
+                  <IconGraduationCap className="h-4 w-4" />
+                </span>
+                <h2 className="text-sm font-extrabold">Instructor Panel</h2>
+              </div>
               <button
                 type="button"
                 aria-expanded={instructorOpen}
@@ -381,9 +415,9 @@ export function TutorialShell({
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 text-slate-900">
+          <div className="rounded-2xl border-2 border-b-4 border-slate-200 bg-white p-4 text-slate-900">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Checkpoint &amp; Controls</h2>
+              <h2 className="text-sm font-extrabold">Checkpoint &amp; Controls</h2>
               <button
                 type="button"
                 aria-expanded={answerSheetOpen}
@@ -528,7 +562,7 @@ export function TutorialShell({
               disabled={!canSubmit || isBusy}
               aria-busy={submitMutation.isPending}
               onClick={() => submitMutation.mutate({ tutorial })}
-              className="inline-flex min-h-[44px] min-w-[44px] flex-1 items-center justify-center rounded-md bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-60 lg:flex-none"
+              className="inline-flex min-h-[44px] min-w-[44px] flex-1 items-center justify-center rounded-2xl border-2 border-b-4 border-[#14532d] bg-[#15803d] px-5 py-2.5 text-sm font-extrabold uppercase tracking-wide text-white transition-colors hover:bg-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-60 lg:flex-none"
             >
               {submitMutation.isPending ? 'Submitting…' : 'Submit Checkpoint'}
             </button>
@@ -540,7 +574,7 @@ export function TutorialShell({
               disabled={isBusy}
               aria-busy={advanceMutation.isPending}
               onClick={() => advanceMutation.mutate(tutorial)}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-400 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-2xl border-2 border-b-4 border-[#075985] bg-[#0369a1] px-5 py-2.5 text-sm font-extrabold uppercase tracking-wide text-white transition-colors hover:bg-[#075985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {advanceMutation.isPending ? 'Advancing…' : 'Continue Replay'}
             </button>

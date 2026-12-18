@@ -562,13 +562,21 @@ export function InsyteChart({
               type="button"
               aria-pressed={active}
               onClick={() => onToolModeChange(btn.id)}
-              className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 motion-reduce:transition-none ${
-                active
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-400 bg-white text-slate-900 hover:bg-slate-100'
-              }`}
+              className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 motion-reduce:transition-none ${active
+                ? 'border-slate-900 bg-slate-900 text-white'
+                : 'border-slate-400 bg-white text-slate-900 hover:bg-slate-100'
+                }`}
             >
-              {active ? <span aria-hidden="true">●</span> : null}
+              {active ? (
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 12 12"
+                  fill="currentColor"
+                  className="h-2.5 w-2.5 shrink-0"
+                >
+                  <circle cx="6" cy="6" r="4" />
+                </svg>
+              ) : null}
               <span>{btn.label}</span>
             </button>
           );
@@ -611,11 +619,10 @@ export function InsyteChart({
                   type="button"
                   aria-pressed={drawSubMode === 'zone'}
                   onClick={() => onDrawSubModeChange('zone')}
-                  className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
-                    drawSubMode === 'zone'
-                      ? 'border-sky-700 bg-sky-100 text-sky-950'
-                      : 'border-slate-300 bg-white text-slate-800'
-                  }`}
+                  className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${drawSubMode === 'zone'
+                    ? 'border-sky-700 bg-sky-100 text-sky-950'
+                    : 'border-slate-300 bg-white text-slate-800'
+                    }`}
                 >
                   Zone
                 </button>
@@ -623,11 +630,10 @@ export function InsyteChart({
                   type="button"
                   aria-pressed={drawSubMode === 'swing'}
                   onClick={() => onDrawSubModeChange('swing')}
-                  className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
-                    drawSubMode === 'swing'
-                      ? 'border-sky-700 bg-sky-100 text-sky-950'
-                      : 'border-slate-300 bg-white text-slate-800'
-                  }`}
+                  className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${drawSubMode === 'swing'
+                    ? 'border-sky-700 bg-sky-100 text-sky-950'
+                    : 'border-slate-300 bg-white text-slate-800'
+                    }`}
                 >
                   Swing Marker
                 </button>
@@ -676,9 +682,8 @@ export function InsyteChart({
         tabIndex={0}
         onKeyDown={handleChartKeyDown}
         aria-label={`Interactive candlestick chart (${visibleCandles.length} candles). Use Left/Right arrows to step candles, Shift+Arrows for 5 candles, Enter or Space to toggle swing marker in Draw Swing mode, Escape to exit Draw mode.`}
-        className={`relative h-[240px] w-full overflow-hidden rounded-lg border border-slate-400 bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 landscape:max-lg:h-[72px] lg:h-[440px] ${
-          toolMode === 'draw' ? 'touch-none overscroll-none' : 'touch-pan-y'
-        }`}
+        className={`relative h-[240px] w-full overflow-hidden rounded-lg border border-slate-400 bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 landscape:max-lg:h-[72px] lg:h-[440px] ${toolMode === 'draw' ? 'touch-none overscroll-none' : 'touch-pan-y'
+          }`}
       >
         <div ref={containerRef} className="h-full w-full" />
 
@@ -721,7 +726,19 @@ export function InsyteChart({
               onPointerCancel={handleZoneHandlePointerUp}
               className="pointer-events-auto absolute top-0 left-4 z-10 flex min-h-[44px] min-w-[44px] touch-none items-center justify-center rounded-md border border-sky-800 bg-white px-2 text-xs font-bold text-sky-950 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
             >
-              ▲ {zone.high}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="mr-1 h-3.5 w-3.5 shrink-0"
+              >
+                <path d="M4 10l4-4 4 4" />
+              </svg>
+              {zone.high}
             </button>
 
             <button
@@ -740,7 +757,19 @@ export function InsyteChart({
               onPointerCancel={handleZoneHandlePointerUp}
               className="pointer-events-auto absolute bottom-0 left-28 z-10 flex min-h-[44px] min-w-[44px] touch-none items-center justify-center rounded-md border border-sky-800 bg-white px-2 text-xs font-bold text-sky-950 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
             >
-              ▼ {zone.low}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="mr-1 h-3.5 w-3.5 shrink-0"
+              >
+                <path d="M4 6l4 4 4-4" />
+              </svg>
+              {zone.low}
             </button>
           </div>
         ) : null}
@@ -760,12 +789,28 @@ export function InsyteChart({
           <div>
             <dt className="text-slate-700">Candle #{selectedCandle.resolvedIndex}</dt>
             <dd className="flex items-center gap-1 font-semibold">
-              <span aria-hidden="true">
-                {Number(selectedCandle.close) > Number(selectedCandle.open)
-                  ? '▲'
-                  : Number(selectedCandle.close) < Number(selectedCandle.open)
-                    ? '▼'
-                    : '▬'}
+              <span aria-hidden="true" className="inline-flex items-center">
+                {Number(selectedCandle.close) > Number(selectedCandle.open) ? (
+                  <svg
+                    viewBox="0 0 16 16"
+                    fill="currentColor"
+                    className="h-3.5 w-3.5 text-emerald-700"
+                  >
+                    <path d="M8 3l5 9H3l5-9z" />
+                  </svg>
+                ) : Number(selectedCandle.close) < Number(selectedCandle.open) ? (
+                  <svg viewBox="0 0 16 16" fill="currentColor" className="h-3.5 w-3.5 text-red-700">
+                    <path d="M8 13L3 4h10l-5 9z" />
+                  </svg>
+                ) : (
+                  <svg
+                    viewBox="0 0 16 16"
+                    fill="currentColor"
+                    className="h-3.5 w-3.5 text-slate-600"
+                  >
+                    <rect x="2" y="7" width="12" height="2" rx="1" />
+                  </svg>
+                )}
               </span>
               <span>
                 {Number(selectedCandle.close) > Number(selectedCandle.open)
