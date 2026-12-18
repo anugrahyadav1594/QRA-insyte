@@ -1,13 +1,15 @@
 import type {
+  AnswerField,
   AssessmentCaseState,
-  AssessmentEntry,
   AssessmentResult,
+  Candle,
   CodexEntry,
   InsyteApiAdapter,
   ProfileData,
   ProgressionSnapshot,
   TutorialStageState,
 } from '@insyte/api-client';
+import { generateSyntheticDevCandles } from './synthetic-candles';
 
 /**
  * PROVISIONAL MOCK ADAPTER
@@ -20,61 +22,85 @@ export const PROVISIONAL_MOCK_LABEL = 'PROVISIONAL MOCK DATA — NOT BACKEND AUT
 const DUMMY_POSITION = '0'.repeat(64);
 const DUMMY_UUID = '00000000-0000-4000-8000-000000000001';
 
+const STAGE_ANSWER_FIELDS: Record<number, readonly AnswerField[]> = {
+  1: [{ name: 'candle_direction', kind: 'choice', choices: ['Bullish', 'Bearish'] }],
+  2: [
+    { name: 'swing_indices', kind: 'text', choices: [] },
+    {
+      name: 'structure',
+      kind: 'choice',
+      choices: ['Uptrend (HH/HL)', 'Downtrend (LH/LL)', 'Sideways'],
+    },
+  ],
+  3: [
+    { name: 'zone_low', kind: 'text', choices: [] },
+    { name: 'zone_high', kind: 'text', choices: [] },
+  ],
+  4: [
+    {
+      name: 'breakout_outcome',
+      kind: 'choice',
+      choices: ['Attempt', 'Close Beyond Zone', 'Acceptance', 'Retest', 'Failed Breakout'],
+    },
+  ],
+  5: [],
+  6: [{ name: 'decision', kind: 'choice', choices: ['Long', 'Short', 'No-Trade'] }],
+};
+
 export function createProvisionalMockAdapter(
   override?: Partial<InsyteApiAdapter>,
 ): InsyteApiAdapter {
-  const defaultProgression: ProgressionSnapshot = {
+  const sampleCandles: readonly Candle[] = generateSyntheticDevCandles(18, 42);
+  let currentStage = 1;
+  let completedStagesCount = 0;
+  let progressionState = 'not_started';
+  let assessmentEligible = false;
+  let submittedCurrent = false;
+  let tutorialCompleted = false;
+
+  const buildProgression = (): ProgressionSnapshot => ({
     levelId: 1,
-    state: 'not_started',
-    completedStages: [],
-    completedStagesCount: 0,
-    currentStage: 1,
+    state: progressionState,
+    completedStages: Array.from({ length: completedStagesCount }, (_, i) => i + 1),
+    completedStagesCount,
+    currentStage: tutorialCompleted ? null : currentStage,
     totalStages: 6,
-    tutorialCompleted: false,
-    assessmentEligible: false,
-    assessmentLockReason: 'tutorial_incomplete',
+    tutorialCompleted,
+    assessmentEligible,
+    assessmentLockReason: assessmentEligible ? null : 'tutorial_incomplete',
     bestScore: null,
     graduated: false,
     xpBalance: '0',
     learningObjective: '[PLACEHOLDER-COPY: level 1 objective]',
     estimatedDurationMinutes: 24,
-  };
+  });
 
-  const defaultTutorial: TutorialStageState = {
-    sessionId: DUMMY_UUID,
-    status: 'active',
-    stageNumber: 1,
-    checkpointIndex: 0,
-    promptId: 'stage-1-checkpoint-0',
-    explanation: '[PLACEHOLDER-COPY: stage 1 explanation]',
-    prompt: '[PLACEHOLDER-COPY: stage-1-checkpoint-0]',
-    answerFields: [{ name: 'answer', kind: 'text', choices: [] }],
-    visibleCandles: [
-      {
-        index: 0,
-        timestamp: '2024-01-02T09:15:00Z',
-        open: '100.00',
-        high: '105.00',
-        low: '98.00',
-        close: '103.00',
-        volume: '1200',
-      },
-    ],
-    position: DUMMY_POSITION,
-    allowedActions: ['submit'],
-    submitted: false,
-    feedbackCode: null,
-    feedbackMessage: null,
-    completed: false,
-    progression: defaultProgression,
-  };
-
-  const defaultEntry: AssessmentEntry = {
-    ...defaultProgression,
-    activeAttemptId: null,
-    lastCompletedAttemptId: null,
-    retryFromAttemptId: null,
-    contentInstalled: true,
+  const buildTutorialState = (): TutorialStageState => {
+    const visibleCount = Math.min(sampleCandles.length, 6 + currentStage * 2);
+    return {
+      sessionId: DUMMY_UUID,
+      status: tutorialCompleted ? 'completed' : 'active',
+      stageNumber: currentStage,
+      checkpointIndex: 0,
+      promptId: `stage-${currentStage}-checkpoint-0`,
+      explanation: `[PLACEHOLDER-COPY: stage ${currentStage} explanation]`,
+      prompt: `[PLACEHOLDER-COPY: stage-${currentStage}-checkpoint-0]`,
+      answerFields: STAGE_ANSWER_FIELDS[currentStage] ?? [],
+      visibleCandles: sampleCandles.slice(0, visibleCount),
+      position: String(currentStage).repeat(64).slice(0, 64),
+      allowedActions: tutorialCompleted
+        ? []
+        : submittedCurrent
+          ? ['advance']
+          : ['submit'],
+      submitted: submittedCurrent,
+      feedbackCode: submittedCurrent ? 'PROVISIONAL_OK' : null,
+      feedbackMessage: submittedCurrent
+        ? `[PLACEHOLDER-COPY: stage ${currentStage} provisional feedback]`
+        : null,
+      completed: tutorialCompleted,
+      progression: buildProgression(),
+    };
   };
 
   const defaultAssessmentCase: AssessmentCaseState = {
@@ -88,17 +114,7 @@ export function createProvisionalMockAdapter(
     prompt: '[PLACEHOLDER-COPY: assessment case 1 prompt]',
     answerFormat: 'categorical',
     answerOptions: ['Option A', 'Option B'],
-    visibleCandles: [
-      {
-        index: 0,
-        timestamp: '2024-02-01T09:15:00Z',
-        open: '210.00',
-        high: '215.00',
-        low: '208.00',
-        close: '214.00',
-        volume: '1500',
-      },
-    ],
+    visibleCandles: sampleCandles.slice(0, 10),
     submitted: false,
     hintsRemaining: 3,
     activeHintText: null,
@@ -185,18 +201,47 @@ export function createProvisionalMockAdapter(
   return {
     isProvisionalMock: true,
     getAuthMe: async () => ({ id: DUMMY_UUID }),
-    getProgression: async () => defaultProgression,
-    startTutorial: async () => defaultProgression,
-    startOrResumeReplay: async () => defaultTutorial,
-    getTutorialState: async () => defaultTutorial,
-    submitReplayCheckpoint: async () => ({
-      ...defaultTutorial,
-      submitted: true,
-      allowedActions: ['advance'],
-      feedbackMessage: '[PLACEHOLDER-COPY: provisional replay feedback]',
+    getProgression: async () => buildProgression(),
+    startTutorial: async () => {
+      if (progressionState === 'not_started') {
+        progressionState = 'tutorial_in_progress';
+      }
+      return buildProgression();
+    },
+    startOrResumeReplay: async () => {
+      if (progressionState === 'not_started') {
+        progressionState = 'tutorial_in_progress';
+      }
+      return buildTutorialState();
+    },
+    getTutorialState: async () => buildTutorialState(),
+    submitReplayCheckpoint: async () => {
+      if (progressionState === 'not_started') {
+        progressionState = 'tutorial_in_progress';
+      }
+      submittedCurrent = true;
+      return buildTutorialState();
+    },
+    advanceReplay: async () => {
+      submittedCurrent = false;
+      if (currentStage < 6) {
+        completedStagesCount = Math.max(completedStagesCount, currentStage);
+        currentStage += 1;
+      } else {
+        completedStagesCount = 6;
+        tutorialCompleted = true;
+        progressionState = 'assessment_available';
+        assessmentEligible = true;
+      }
+      return buildTutorialState();
+    },
+    getAssessmentEntry: async () => ({
+      ...buildProgression(),
+      activeAttemptId: null,
+      lastCompletedAttemptId: null,
+      retryFromAttemptId: null,
+      contentInstalled: true,
     }),
-    advanceReplay: async () => defaultTutorial,
-    getAssessmentEntry: async () => defaultEntry,
     startOrResumeAssessment: async () => defaultAssessmentCase,
     getCurrentAssessment: async () => defaultAssessmentCase,
     getAssessmentAttempt: async () => defaultAssessmentCase,
@@ -220,7 +265,12 @@ export function createProvisionalMockAdapter(
       allowedActions: [],
     }),
     getAssessmentResult: async () => defaultResult,
-    getProfile: async () => defaultProfile,
+    getProfile: async () => ({
+      ...defaultProfile,
+      state: progressionState,
+      completedStagesCount,
+      tutorialCompleted,
+    }),
     getCodex: async () => defaultCodex,
     ...override,
   };

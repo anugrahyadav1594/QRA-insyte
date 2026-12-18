@@ -272,6 +272,15 @@ export function TutorialShell({
     submitMutation.mutate({ tutorial, explicitAnswer: mapped });
   };
 
+  const getFieldDisplayValue = (fieldName: string): string => {
+    if (fieldName === 'zone_low' && zone) return String(zone.low);
+    if (fieldName === 'zone_high' && zone) return String(zone.high);
+    if (fieldName === 'swing_indices' && swingMarkers.length > 0) {
+      return swingMarkers.join(',');
+    }
+    return String(fieldAnswers[fieldName] ?? '');
+  };
+
   return (
     <section
       aria-label="Tutorial Shell"
@@ -452,7 +461,7 @@ export function TutorialShell({
                       id={`field-${field.name}`}
                       type={field.kind === 'number' ? 'number' : 'text'}
                       disabled={isBusy || !canSubmit}
-                      value={String(fieldAnswers[field.name] ?? '')}
+                      value={getFieldDisplayValue(field.name)}
                       onChange={(e) => {
                         if (draftBaselineRef.current === null) {
                           draftBaselineRef.current = serverSignature;
@@ -513,15 +522,17 @@ export function TutorialShell({
         className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-300 bg-white/95 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-sm landscape:max-lg:py-1 lg:static lg:border-t-0 lg:bg-transparent lg:p-0"
       >
         <div className="mx-auto flex max-w-6xl flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={!canSubmit || isBusy}
-            aria-busy={submitMutation.isPending}
-            onClick={() => submitMutation.mutate({ tutorial })}
-            className="inline-flex min-h-[44px] min-w-[44px] flex-1 items-center justify-center rounded-md bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-60 lg:flex-none"
-          >
-            {submitMutation.isPending ? 'Submitting…' : 'Submit Checkpoint'}
-          </button>
+          {tutorial.stageNumber !== 5 ? (
+            <button
+              type="button"
+              disabled={!canSubmit || isBusy}
+              aria-busy={submitMutation.isPending}
+              onClick={() => submitMutation.mutate({ tutorial })}
+              className="inline-flex min-h-[44px] min-w-[44px] flex-1 items-center justify-center rounded-md bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-60 lg:flex-none"
+            >
+              {submitMutation.isPending ? 'Submitting…' : 'Submit Checkpoint'}
+            </button>
+          ) : null}
 
           {canAdvance ? (
             <button
