@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { InsyteChart, type ChartToolMode, type DrawSubMode, type PriceZoneDraft } from '@insyte/chart';
+import { InsyteChart, type ChartToolMode, type DrawSubMode } from '@insyte/chart';
 import { TutorialShell } from '@insyte/features-tutorial';
 import { Providers, useReconnectContext } from '@/components/Providers';
 import { getApiAdapter } from '@/lib/adapter';
@@ -14,9 +14,6 @@ function TutorialPageContent() {
 
   const [toolMode, setToolMode] = useState<ChartToolMode>('pan');
   const [drawSubMode, setDrawSubMode] = useState<DrawSubMode>('zone');
-  const [zone, setZone] = useState<PriceZoneDraft | null>(null);
-  const [swingMarkers, setSwingMarkers] = useState<readonly number[]>([]);
-  const [selectedCandleIndex, setSelectedCandleIndex] = useState<number | null>(null);
 
   return (
     <main className="mx-auto max-w-6xl p-2 sm:p-4">
@@ -26,20 +23,20 @@ function TutorialPageContent() {
         onDraftReplaced={reportDraftReplaced}
         onBackToEntry={() => router.push('/')}
         onOpenComplete={() => router.push('/tutorial/complete')}
-        renderChart={(tutorial) => (
+        renderChart={(ctx) => (
           <InsyteChart
-            candles={tutorial.visibleCandles}
+            candles={ctx.tutorial.visibleCandles}
             toolMode={toolMode}
             onToolModeChange={setToolMode}
             drawSubMode={drawSubMode}
             onDrawSubModeChange={setDrawSubMode}
-            zone={zone}
+            zone={ctx.zone}
             maxZoneWidth={25}
-            onZoneChange={setZone}
-            swingMarkers={swingMarkers}
-            onSwingMarkersChange={setSwingMarkers}
-            selectedCandleIndex={selectedCandleIndex}
-            onSelectCandle={setSelectedCandleIndex}
+            onZoneChange={ctx.onZoneChange}
+            swingMarkers={ctx.swingMarkers}
+            onSwingMarkersChange={ctx.onSwingMarkersChange}
+            selectedCandleIndex={ctx.selectedCandleIndex}
+            onSelectCandle={ctx.onSelectCandle}
           />
         )}
       />

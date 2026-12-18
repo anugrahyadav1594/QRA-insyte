@@ -9,6 +9,17 @@ import {
 } from '@insyte/api-client';
 import { EmptyState, ErrorState, LoadingState, UnavailableState } from '@insyte/ui';
 import { LEVEL_1_STAGES } from './constants';
+import { Stage5RiskForm, type Stage5RiskFormSubmission } from './Stage5RiskForm';
+
+export interface TutorialChartContext {
+  readonly tutorial: TutorialStageState;
+  readonly selectedCandleIndex: number | null;
+  readonly onSelectCandle: (index: number | null) => void;
+  readonly zone: { readonly low: number; readonly high: number } | null;
+  readonly onZoneChange: (zone: { readonly low: number; readonly high: number } | null) => void;
+  readonly swingMarkers: readonly number[];
+  readonly onSwingMarkersChange: (indices: readonly number[]) => void;
+}
 
 export interface TutorialShellProps {
   adapter: InsyteApiAdapter;
@@ -16,7 +27,7 @@ export interface TutorialShellProps {
   onDraftReplaced?: () => void;
   onBackToEntry: () => void;
   onOpenComplete: () => void;
-  renderChart?: (tutorial: TutorialStageState) => React.ReactNode;
+  renderChart?: (ctx: TutorialChartContext) => React.ReactNode;
 }
 
 export function TutorialShell({
@@ -52,6 +63,9 @@ export function TutorialShell({
   const [answerSheetOpen, setAnswerSheetOpen] = useState(true);
   const [draftNote, setDraftNote] = useState('');
   const [fieldAnswers, setFieldAnswers] = useState<Record<string, string | boolean>>({});
+  const [selectedCandleIndex, setSelectedCandleIndex] = useState<number | null>(null);
+  const [zone, setZone] = useState<{ readonly low: number; readonly high: number } | null>(null);
+  const [swingMarkers, setSwingMarkers] = useState<readonly number[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
   const idempotencyKeyRef = useRef<string | null>(null);
 
@@ -81,38 +95,60 @@ export function TutorialShell({
     lastHandledReconnectRef.current = reconnectRevision;
 
     if (
-      (draftNote.length > 0 || Object.keys(fieldAnswers).length > 0) &&
+      (draftNote.length > 0 ||
+        Object.keys(fieldAnswers).length > 0 ||
+        zone !== null ||
+        swingMarkers.length > 0) &&
       draftBaselineRef.current !== null &&
       serverSignature !== null &&
       serverSignature !== draftBaselineRef.current
     ) {
       setDraftNote('');
       setFieldAnswers({});
+      setZone(null);
+      setSwingMarkers([]);
+      setSelectedCandleIndex(null);
       idempotencyKeyRef.current = null;
       draftBaselineRef.current = null;
       onDraftReplaced?.();
     }
-  }, [reconnectRevision, serverSignature, draftNote, fieldAnswers, onDraftReplaced]);
+  }, [reconnectRevision, serverSignature, draftNote, fieldAnswers, zone, swingMarkers, onDraftReplaced]);
 
   const submitMutation = useMutation({
-    mutationFn: async (tutorial: TutorialStageState) => {
+    mutationFn: async ({
+      tutorial,
+      explicitAnswer,
+    }: {
+      tutorial: TutorialStageState;
+      explicitAnswer?: Record<string, string | number | boolean>;
+    }) => {
       setActionError(null);
       if (!idempotencyKeyRef.current) {
         idempotencyKeyRef.current = crypto.randomUUID();
       }
-      const answerPayload: Record<string, string | number | boolean> = {};
-      for (const field of tutorial.answerFields) {
-        const raw = fieldAnswers[field.name];
-        if (field.kind === 'boolean') {
-          answerPayload[field.name] = Boolean(raw);
-        } else if (field.kind === 'number') {
-          answerPayload[field.name] = Number(raw ?? 0);
-        } else {
-          answerPayload[field.name] = String(raw ?? draftNote);
+      const answerPayload: Record<string, string | number | boolean> = explicitAnswer
+        ? { ...explicitAnswer }
+        : {};
+      if (!explicitAnswer) {
+        for (const field of tutorial.answerFields) {
+          const raw = fieldAnswers[field.name];
+          if (field.name === 'zone_low' && zone) {
+            answerPayload[field.name] = String(zone.low);
+          } else if (field.name === 'zone_high' && zone) {
+            answerPayload[field.name] = String(zone.high);
+          } else if (field.name === 'swing_indices' && swingMarkers.length > 0) {
+            answerPayload[field.name] = swingMarkers.join(',');
+          } else if (field.kind === 'boolean') {
+            answerPayload[field.name] = Boolean(raw);
+          } else if (field.kind === 'number') {
+            answerPayload[field.name] = Number(raw ?? 0);
+          } else {
+            answerPayload[field.name] = String(raw ?? draftNote);
+          }
         }
-      }
-      if (Object.keys(answerPayload).length === 0 && draftNote.trim()) {
-        answerPayload.answer = draftNote.trim();
+        if (Object.keys(answerPayload).length === 0 && draftNote.trim()) {
+          answerPayload.answer = draftNote.trim();
+        }
       }
       return adapter.submitReplayCheckpoint(tutorial.sessionId, {
         position: tutorial.position,
@@ -217,6 +253,25 @@ export function TutorialShell({
   const canSubmit = tutorial.allowedActions.includes('submit');
   const canAdvance = tutorial.allowedActions.includes('advance');
 
+  const handleStage5Submit = (tutorial: TutorialStageState, payload: Stage5RiskFormSubmission) => {
+    const mapped: Record<string, string | number | boolean> = {
+      noTrade: payload.noTrade,
+    };
+    if (!payload.noTrade) {
+      if (payload.riskBudget !== null) mapped.riskBudget = payload.riskBudget;
+      if (payload.riskPerUnit !== null) mapped.riskPerUnit = payload.riskPerUnit;
+      if (payload.maxPositionQuantity !== null) {
+        mapped.maxPositionQuantity = payload.maxPositionQuantity;
+      }
+      if (payload.equity !== null) mapped.equity = payload.equity;
+      if (payload.riskPercent !== null) mapped.riskPercent = payload.riskPercent;
+      if (payload.entryPrice !== null) mapped.entryPrice = payload.entryPrice;
+      if (payload.stopPrice !== null) mapped.stopPrice = payload.stopPrice;
+      if (payload.quantity !== null) mapped.quantity = payload.quantity;
+    }
+    submitMutation.mutate({ tutorial, explicitAnswer: mapped });
+  };
+
   return (
     <section
       aria-label="Tutorial Shell"
@@ -260,7 +315,25 @@ export function TutorialShell({
           className="order-1 flex min-h-[240px] w-full flex-col justify-center rounded-xl border border-slate-300 bg-white p-2 text-slate-700 sm:p-4 landscape:max-lg:min-h-[72px] landscape:max-lg:p-1 lg:min-h-[480px]"
         >
           {renderChart ? (
-            renderChart(tutorial)
+            renderChart({
+              tutorial,
+              selectedCandleIndex,
+              onSelectCandle: setSelectedCandleIndex,
+              zone,
+              onZoneChange: (next) => {
+                if (draftBaselineRef.current === null) {
+                  draftBaselineRef.current = serverSignature;
+                }
+                setZone(next);
+              },
+              swingMarkers,
+              onSwingMarkersChange: (next) => {
+                if (draftBaselineRef.current === null) {
+                  draftBaselineRef.current = serverSignature;
+                }
+                setSwingMarkers(next);
+              },
+            })
           ) : (
             <div className="text-center">
               <p className="text-sm font-semibold text-slate-900">Chart Region (Placeholder Slot)</p>
@@ -323,6 +396,14 @@ export function TutorialShell({
                 </p>
                 <p className="mt-1">{tutorial.prompt ?? `[PLACEHOLDER-COPY: ${tutorial.promptId}]`}</p>
               </div>
+
+              {tutorial.stageNumber === 5 ? (
+                <Stage5RiskForm
+                  pending={isBusy || !canSubmit}
+                  serverFeedback={tutorial.feedbackMessage}
+                  onSubmit={(payload) => handleStage5Submit(tutorial, payload)}
+                />
+              ) : null}
 
               {tutorial.answerFields.map((field) => (
                 <div key={field.name} className="space-y-1.5">
@@ -436,7 +517,7 @@ export function TutorialShell({
             type="button"
             disabled={!canSubmit || isBusy}
             aria-busy={submitMutation.isPending}
-            onClick={() => submitMutation.mutate(tutorial)}
+            onClick={() => submitMutation.mutate({ tutorial })}
             className="inline-flex min-h-[44px] min-w-[44px] flex-1 items-center justify-center rounded-md bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-60 lg:flex-none"
           >
             {submitMutation.isPending ? 'Submitting…' : 'Submit Checkpoint'}

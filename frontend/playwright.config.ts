@@ -7,13 +7,13 @@ export default defineConfig({
   retries: 0,
   reporter: 'list',
   use: {
-    baseURL: 'http://localhost:3106',
+    baseURL: 'http://localhost:3000',
     trace: 'off',
   },
   webServer: {
-    command: 'NEXT_PUBLIC_USE_MOCKS=true npm run dev --workspace=@insyte/web -- --port 3106',
-    url: 'http://localhost:3106',
-    reuseExistingServer: false,
+    command: 'NEXT_PUBLIC_USE_MOCKS=true npm run dev --workspace=@insyte/web -- --port 3000',
+    url: 'http://localhost:3000',
+    reuseExistingServer: true,
     timeout: 60_000,
   },
 });
