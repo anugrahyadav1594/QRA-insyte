@@ -3,6 +3,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CandlestickSeries,
+  CrosshairMode,
+  HistogramSeries,
+  LineStyle,
   createChart,
   createSeriesMarkers,
   type IChartApi,
@@ -74,10 +77,12 @@ export function InsyteChart({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
   const markersPluginRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const activeDragRef = useRef<'low' | 'high' | null>(null);
 
   const [zoneCoords, setZoneCoords] = useState<{ top: number; bottom: number } | null>(null);
+  const [hoveredCandleIndex, setHoveredCandleIndex] = useState<number | null>(null);
 
   const visibleCandles = useMemo(
     () =>
@@ -99,6 +104,14 @@ export function InsyteChart({
   const selectedCandle = useMemo(
     () => visibleCandles.find((c) => c.resolvedIndex === selectedCandleIndex) ?? null,
     [visibleCandles, selectedCandleIndex],
+  );
+
+  const legendCandle = useMemo(
+    () =>
+      visibleCandles.find((c) => c.resolvedIndex === (hoveredCandleIndex ?? selectedCandleIndex)) ??
+      visibleCandles[visibleCandles.length - 1] ??
+      null,
+    [visibleCandles, hoveredCandleIndex, selectedCandleIndex],
   );
 
   const syncZoneCoords = useCallback(() => {
@@ -128,34 +141,62 @@ export function InsyteChart({
       height: el.clientHeight || 320,
       layout: {
         background: { color: '#ffffff' },
-        textColor: '#0f172a',
+        textColor: '#131722',
         attributionLogo: true,
       },
       grid: {
-        vertLines: { color: '#e2e8f0' },
-        horzLines: { color: '#e2e8f0' },
+        vertLines: { color: '#f0f3fa' },
+        horzLines: { color: '#f0f3fa' },
+      },
+      crosshair: {
+        mode: CrosshairMode.Normal,
+        vertLine: {
+          color: '#787b86',
+          width: 1,
+          style: LineStyle.Dashed,
+          labelBackgroundColor: '#131722',
+        },
+        horzLine: {
+          color: '#787b86',
+          width: 1,
+          style: LineStyle.Dashed,
+          labelBackgroundColor: '#131722',
+        },
       },
       rightPriceScale: {
-        borderColor: '#cbd5e1',
+        borderColor: '#e0e3eb',
+        scaleMargins: { top: 0.12, bottom: 0.22 },
       },
       timeScale: {
-        borderColor: '#cbd5e1',
+        borderColor: '#e0e3eb',
         timeVisible: true,
+        rightOffset: 3,
+        barSpacing: 10,
+        minBarSpacing: 2,
       },
     });
 
     const series = chart.addSeries(CandlestickSeries, {
-      upColor: '#15803d',
-      downColor: '#b91c1c',
+      upColor: '#089981',
+      downColor: '#f23645',
       borderVisible: false,
-      wickUpColor: '#15803d',
-      wickDownColor: '#b91c1c',
+      wickUpColor: '#089981',
+      wickDownColor: '#f23645',
+    });
+
+    const volumeSeries = chart.addSeries(HistogramSeries, {
+      priceFormat: { type: 'volume' },
+      priceScaleId: '',
+    });
+    volumeSeries.priceScale().applyOptions({
+      scaleMargins: { top: 0.82, bottom: 0 },
     });
 
     const markersPlugin = createSeriesMarkers(series, []);
 
     chartRef.current = chart;
     seriesRef.current = series;
+    volumeSeriesRef.current = volumeSeries;
     markersPluginRef.current = markersPlugin;
 
     const ro = new ResizeObserver((entries) => {
@@ -175,11 +216,12 @@ export function InsyteChart({
       chart.remove();
       chartRef.current = null;
       seriesRef.current = null;
+      volumeSeriesRef.current = null;
       markersPluginRef.current = null;
     };
   }, [syncZoneCoords]);
 
-  // Update candle data without recreating series
+  // Update candle & volume data without recreating series
   useEffect(() => {
     if (!seriesRef.current || !chartRef.current) return;
     seriesRef.current.setData(
@@ -191,6 +233,18 @@ export function InsyteChart({
         close: Number(c.close),
       })),
     );
+    if (volumeSeriesRef.current) {
+      volumeSeriesRef.current.setData(
+        visibleCandles.map((c) => ({
+          time: toUtcTimestamp(c.timestamp),
+          value: Number(c.volume) || 0,
+          color:
+            Number(c.close) >= Number(c.open)
+              ? 'rgba(8, 153, 129, 0.28)'
+              : 'rgba(242, 54, 69, 0.28)',
+        })),
+      );
+    }
     chartRef.current.timeScale().fitContent();
     syncZoneCoords();
   }, [visibleCandles, syncZoneCoords]);
@@ -224,15 +278,24 @@ export function InsyteChart({
           horzTouchDrag: true,
           vertTouchDrag: false,
         },
-        handleScale: false,
+        handleScale: {
+          mouseWheel: true,
+          pinch: false,
+          axisPressedMouseMove: { time: true, price: true },
+        },
       });
     } else if (toolMode === 'zoom') {
       chart.applyOptions({
-        handleScroll: false,
+        handleScroll: {
+          mouseWheel: false,
+          pressedMouseMove: false,
+          horzTouchDrag: false,
+          vertTouchDrag: false,
+        },
         handleScale: {
           mouseWheel: true,
           pinch: true,
-          axisPressedMouseMove: true,
+          axisPressedMouseMove: { time: true, price: true },
         },
       });
     } else {
@@ -295,8 +358,20 @@ export function InsyteChart({
     };
 
     chart.subscribeClick(onClick);
+
+    const onCrosshairMove = (param: { time?: Time }) => {
+      if (typeof param.time !== 'number') {
+        setHoveredCandleIndex(null);
+        return;
+      }
+      const idx = timeToIndexMap.get(param.time);
+      setHoveredCandleIndex(idx ?? null);
+    };
+    chart.subscribeCrosshairMove(onCrosshairMove);
+
     return () => {
       chart.unsubscribeClick(onClick);
+      chart.unsubscribeCrosshairMove(onCrosshairMove);
     };
   }, [
     timeToIndexMap,
@@ -418,6 +493,28 @@ export function InsyteChart({
     }
   };
 
+  const handleZoomStep = (direction: 'in' | 'out' | 'reset') => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    if (direction === 'reset') {
+      chart.timeScale().fitContent();
+      chart.priceScale('right').applyOptions({ autoScale: true });
+      syncZoneCoords();
+      return;
+    }
+    const range = chart.timeScale().getVisibleLogicalRange();
+    if (!range) return;
+    const span = range.to - range.from;
+    const factor = direction === 'in' ? 0.72 : 1.38;
+    const nextSpan = Math.max(4, span * factor);
+    const center = (range.from + range.to) / 2;
+    chart.timeScale().setVisibleLogicalRange({
+      from: center - nextSpan / 2,
+      to: center + nextSpan / 2,
+    });
+    requestAnimationFrame(syncZoneCoords);
+  };
+
   const modeButtons: { id: ChartToolMode; label: string }[] = [
     { id: 'pan', label: 'Pan' },
     { id: 'zoom', label: 'Zoom' },
@@ -476,6 +573,35 @@ export function InsyteChart({
             </button>
           );
         })}
+
+        {toolMode === 'zoom' ? (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-label="Zoom in"
+              onClick={() => handleZoomStep('in')}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-400 bg-white px-3 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+            >
+              Zoom +
+            </button>
+            <button
+              type="button"
+              aria-label="Zoom out"
+              onClick={() => handleZoomStep('out')}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-400 bg-white px-3 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+            >
+              Zoom −
+            </button>
+            <button
+              type="button"
+              aria-label="Reset chart zoom"
+              onClick={() => handleZoomStep('reset')}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-400 bg-white px-3 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+            >
+              Fit
+            </button>
+          </div>
+        ) : null}
 
         {toolMode === 'draw' ? (
           <>
@@ -555,6 +681,19 @@ export function InsyteChart({
         }`}
       >
         <div ref={containerRef} className="h-full w-full" />
+
+        {legendCandle ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1.5 left-2 z-10 hidden flex-wrap gap-2 rounded bg-white/85 px-2 py-0.5 text-[11px] font-medium text-[#131722] sm:flex"
+          >
+            <span>O {legendCandle.open}</span>
+            <span>H {legendCandle.high}</span>
+            <span>L {legendCandle.low}</span>
+            <span>C {legendCandle.close}</span>
+            <span>Vol {legendCandle.volume}</span>
+          </div>
+        ) : null}
 
         {zone && zoneCoords ? (
           <div
