@@ -26,10 +26,17 @@ describe('Providers reconnect UX with TutorialShell', () => {
     let stageNumber = 1;
     const adapter = createProvisionalMockAdapter({
       getTutorialState: async () => ({
+        sessionId: '00000000-0000-4000-8000-000000000001',
+        status: 'active',
         stageNumber,
         checkpointIndex: 0,
         visibleCandles: [],
         promptId: `stage-${stageNumber}-checkpoint-0`,
+        explanation: null,
+        prompt: null,
+        answerFields: [],
+        position: String(stageNumber).repeat(64),
+        allowedActions: ['submit'],
         submitted: false,
         feedbackCode: null,
         feedbackMessage: null,

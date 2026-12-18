@@ -28,7 +28,7 @@ describe('Progression state & gate', () => {
       currentStage: null,
       completedStagesCount: 6,
       totalStages: 6,
-      xpBalance: 0,
+      xpBalance: '0',
       bestScore: null,
       graduated: false,
     };
@@ -45,7 +45,7 @@ describe('Progression state & gate', () => {
       currentStage: 6,
       completedStagesCount: 6,
       totalStages: 6,
-      xpBalance: 0,
+      xpBalance: '0',
       bestScore: null,
       graduated: false,
     };
@@ -97,8 +97,18 @@ describe('Leakage guard', () => {
       mock.getProgression(),
       mock.getTutorialState(),
       mock.startOrResumeAssessment(),
-      mock.requestAssessmentHint('attempt-1'),
-      mock.submitAssessmentCase('attempt-1', 0, {}),
+      mock.requestAssessmentHint('attempt-1', {
+        position: '0'.repeat(64),
+        questionId: 'q-1',
+        idempotencyKey: '00000000-0000-4000-8000-000000000002',
+      }),
+      mock.submitAssessmentQuestion('attempt-1', {
+        position: '0'.repeat(64),
+        questionId: 'q-1',
+        idempotencyKey: '00000000-0000-4000-8000-000000000003',
+        answer: 'Option A',
+      }),
+      mock.getAssessmentResult('attempt-1'),
       mock.getProfile(),
       mock.getCodex(),
     ]);

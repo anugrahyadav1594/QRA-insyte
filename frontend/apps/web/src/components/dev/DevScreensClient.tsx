@@ -110,13 +110,17 @@ export default function DevScreensClient() {
         <ProfileScreen
           progressionState="graduated"
           profile={{
+            id: '00000000-0000-4000-8000-000000000001',
             name: 'Learner (Dev Fixture)',
             photoUrl: null,
             email: 'learner@example.com',
-            xpBalance: 100,
+            xpBalance: '100',
+            state: 'graduated',
+            completedStages: [1, 2, 3, 4, 5, 6],
             completedStagesCount: 6,
             totalStages: 6,
-            bestAssessmentScore: 84,
+            tutorialCompleted: true,
+            bestAssessmentScore: '84',
             graduated: true,
             badgeUnlocked: true,
             badgeName: 'Market Initiate',
@@ -129,8 +133,21 @@ export default function DevScreensClient() {
             id: 'market-foundations',
             title: 'Market Foundations',
             unlocked: true,
+            unlockedAt: '2024-02-01T10:00:00Z',
+            badgeUnlocked: true,
             badgeName: 'Market Initiate',
-            summary: '[PLACEHOLDER-COPY: Market Foundations codex entry]',
+            unlockRequirements: {
+              minimumScore: '80',
+              maximumScore: '100',
+              requiredCriticalChecks: [
+                'risk_budget_correct',
+                'risk_per_unit_correct',
+                'max_position_size_correct',
+              ],
+            },
+            contentAvailable: true,
+            summary: '[PLACEHOLDER-COPY: Market Foundations summary]',
+            content: '[PLACEHOLDER-COPY: Market Foundations codex entry]',
           }}
         />
       ) : null}

@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
+      '@': path.resolve(import.meta.dirname, 'apps/web/src'),
       '@insyte/api-client': path.resolve(import.meta.dirname, 'packages/api-client/src/index.ts'),
       '@insyte/chart': path.resolve(import.meta.dirname, 'packages/chart/src/index.ts'),
       '@insyte/features-assessment': path.resolve(

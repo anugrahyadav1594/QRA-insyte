@@ -32,10 +32,20 @@ export function CodexScreen({ entry }: CodexScreenProps) {
       </div>
 
       {entry.unlocked ? (
-        <article className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-800">
-          <h2 className="text-base font-semibold text-slate-900">{entry.title}</h2>
-          <p>{entry.summary ?? '[PLACEHOLDER-COPY: Market Foundations codex entry]'}</p>
-        </article>
+        entry.contentAvailable ? (
+          <article className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-800">
+            <h2 className="text-base font-semibold text-slate-900">{entry.title}</h2>
+            {entry.summary ? <p className="font-medium">{entry.summary}</p> : null}
+            <p>{entry.content ?? '[PLACEHOLDER-COPY: Market Foundations codex entry]'}</p>
+          </article>
+        ) : (
+          <div
+            role="status"
+            className="rounded-lg border border-amber-400 bg-amber-50 p-4 text-sm text-amber-950"
+          >
+            Unlocked, but Codex educational content is currently unavailable.
+          </div>
+        )
       ) : null}
     </section>
   );

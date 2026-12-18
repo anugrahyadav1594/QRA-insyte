@@ -1,7 +1,17 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-const ROUTES = ['/', '/tutorial', '/tutorial/complete', '/third-party-notices', '/dev-chart-spike', '/dev-screens'] as const;
+const ROUTES = [
+  '/',
+  '/tutorial',
+  '/tutorial/complete',
+  '/assessment',
+  '/profile',
+  '/codex',
+  '/third-party-notices',
+  '/dev-chart-spike',
+  '/dev-screens',
+] as const;
 
 const WIDTH_HEIGHT_MATRIX = [
   { name: '320-portrait', width: 320, height: 568 },

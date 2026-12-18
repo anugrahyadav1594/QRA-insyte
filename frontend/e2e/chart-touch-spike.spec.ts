@@ -40,7 +40,7 @@ test.describe('Stage 3 Chart Touch-Emulation Spike', () => {
       const startY = highBox.y + highBox.height / 2;
       await page.mouse.move(startX, startY);
       await page.mouse.down();
-      await page.mouse.move(startX, startY - 30, { steps: 6 });
+      await page.mouse.move(startX, startY + 50, { steps: 10 });
       await page.mouse.up();
 
       const afterReadout = await page.getByTestId('chart-draft-readout').textContent();

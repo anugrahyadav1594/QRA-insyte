@@ -17,8 +17,8 @@ describe('ProgressionGate & shared UI states', () => {
       currentStage: 1,
       completedStagesCount: state === 'not_started' ? 0 : 6,
       totalStages: 6,
-      xpBalance: state === 'graduated' ? 100 : 0,
-      bestScore: state === 'graduated' ? 84 : null,
+      xpBalance: state === 'graduated' ? '100' : '0',
+      bestScore: state === 'graduated' ? '84' : null,
       graduated: state === 'graduated',
     };
     const adapter = createProvisionalMockAdapter({
@@ -45,7 +45,7 @@ describe('ProgressionGate & shared UI states', () => {
         currentStage: null,
         completedStagesCount: 0,
         totalStages: 6,
-        xpBalance: 0,
+        xpBalance: '0',
         bestScore: null,
         graduated: false,
       }),
@@ -75,7 +75,7 @@ describe('ProgressionGate & shared UI states', () => {
         currentStage: 1,
         completedStagesCount: 0,
         totalStages: 6,
-        xpBalance: 0,
+        xpBalance: '0',
         bestScore: null,
         graduated: false,
       });

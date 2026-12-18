@@ -80,20 +80,24 @@ export function InsyteChart({
   const [zoneCoords, setZoneCoords] = useState<{ top: number; bottom: number } | null>(null);
 
   const visibleCandles = useMemo(
-    () => windowCandles(candles, maxVisibleBars),
+    () =>
+      windowCandles(candles, maxVisibleBars).map((c, idx) => ({
+        ...c,
+        resolvedIndex: c.index ?? idx,
+      })),
     [candles, maxVisibleBars],
   );
 
   const timeToIndexMap = useMemo(() => {
     const map = new Map<number, number>();
     for (const c of visibleCandles) {
-      map.set(toUtcTimestamp(c.timestamp), c.index);
+      map.set(toUtcTimestamp(c.timestamp), c.resolvedIndex);
     }
     return map;
   }, [visibleCandles]);
 
   const selectedCandle = useMemo(
-    () => visibleCandles.find((c) => c.index === selectedCandleIndex) ?? null,
+    () => visibleCandles.find((c) => c.resolvedIndex === selectedCandleIndex) ?? null,
     [visibleCandles, selectedCandleIndex],
   );
 
@@ -181,10 +185,10 @@ export function InsyteChart({
     seriesRef.current.setData(
       visibleCandles.map((c) => ({
         time: toUtcTimestamp(c.timestamp),
-        open: c.open,
-        high: c.high,
-        low: c.low,
-        close: c.close,
+        open: Number(c.open),
+        high: Number(c.high),
+        low: Number(c.low),
+        close: Number(c.close),
       })),
     );
     chartRef.current.timeScale().fitContent();
@@ -196,13 +200,13 @@ export function InsyteChart({
     if (!markersPluginRef.current) return;
     const markerSet = new Set(swingMarkers);
     const markers = visibleCandles
-      .filter((c) => markerSet.has(c.index))
+      .filter((c) => markerSet.has(c.resolvedIndex))
       .map((c) => ({
         time: toUtcTimestamp(c.timestamp) as Time,
         position: 'aboveBar' as const,
         color: '#0369a1',
         shape: 'arrowDown' as const,
-        text: `S${c.index}`,
+        text: `S${c.resolvedIndex}`,
       }));
     markersPluginRef.current.setMarkers(markers);
   }, [swingMarkers, visibleCandles]);
@@ -364,7 +368,7 @@ export function InsyteChart({
       const currentPos =
         selectedCandleIndex === null
           ? 0
-          : visibleCandles.findIndex((c) => c.index === selectedCandleIndex);
+          : visibleCandles.findIndex((c) => c.resolvedIndex === selectedCandleIndex);
       const basePos = currentPos === -1 ? 0 : currentPos;
       const nextPos =
         e.key === 'ArrowRight'
@@ -372,7 +376,7 @@ export function InsyteChart({
           : Math.max(0, basePos - step);
       const target = visibleCandles[nextPos];
       if (target) {
-        onSelectCandle(target.index);
+        onSelectCandle(target.resolvedIndex);
       }
       return;
     }
@@ -408,14 +412,14 @@ export function InsyteChart({
     }
     if (selectedCandle) {
       parts.push(
-        `Selected candle ${selectedCandle.index}: open ${selectedCandle.open}, high ${selectedCandle.high}, low ${selectedCandle.low}, close ${selectedCandle.close}.`,
+        `Selected candle ${selectedCandle.resolvedIndex}: open ${selectedCandle.open}, high ${selectedCandle.high}, low ${selectedCandle.low}, close ${selectedCandle.close}.`,
       );
     }
     return parts.join(' ');
   }, [toolMode, zone, swingMarkers, selectedCandle]);
 
   return (
-    <div className="space-y-3" data-testid="insyte-chart-wrapper">
+    <div className="space-y-3 landscape:max-lg:space-y-1.5" data-testid="insyte-chart-wrapper">
       {devBannerLabel ? (
         <div
           role="status"
@@ -499,7 +503,7 @@ export function InsyteChart({
         tabIndex={0}
         onKeyDown={handleChartKeyDown}
         aria-label={`Interactive candlestick chart (${visibleCandles.length} candles). Use Left/Right arrows to step candles, Shift+Arrows for 5 candles, Enter or Space to toggle swing marker in Draw Swing mode, Escape to exit Draw mode.`}
-        className={`relative h-[300px] w-full overflow-hidden rounded-lg border border-slate-400 bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 lg:h-[440px] ${
+        className={`relative h-[240px] w-full overflow-hidden rounded-lg border border-slate-400 bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 landscape:max-lg:h-[72px] lg:h-[440px] ${
           toolMode === 'draw' ? 'touch-none overscroll-none' : 'touch-pan-y'
         }`}
       >
@@ -529,7 +533,7 @@ export function InsyteChart({
               onPointerMove={handleZoneHandlePointerMove}
               onPointerUp={handleZoneHandlePointerUp}
               onPointerCancel={handleZoneHandlePointerUp}
-              className="pointer-events-auto absolute -top-5 left-4 flex min-h-[44px] min-w-[44px] touch-none items-center justify-center rounded-md border border-sky-800 bg-white px-2 text-xs font-bold text-sky-950 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+              className="pointer-events-auto absolute top-0 left-4 z-10 flex min-h-[44px] min-w-[44px] touch-none items-center justify-center rounded-md border border-sky-800 bg-white px-2 text-xs font-bold text-sky-950 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
             >
               ▲ {zone.high}
             </button>
@@ -548,7 +552,7 @@ export function InsyteChart({
               onPointerMove={handleZoneHandlePointerMove}
               onPointerUp={handleZoneHandlePointerUp}
               onPointerCancel={handleZoneHandlePointerUp}
-              className="pointer-events-auto absolute -bottom-5 left-4 flex min-h-[44px] min-w-[44px] touch-none items-center justify-center rounded-md border border-sky-800 bg-white px-2 text-xs font-bold text-sky-950 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+              className="pointer-events-auto absolute bottom-0 left-28 z-10 flex min-h-[44px] min-w-[44px] touch-none items-center justify-center rounded-md border border-sky-800 bg-white px-2 text-xs font-bold text-sky-950 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
             >
               ▼ {zone.low}
             </button>
@@ -568,19 +572,19 @@ export function InsyteChart({
           className="grid grid-cols-2 gap-2 rounded-lg border border-slate-300 bg-slate-50 p-3 text-xs text-slate-900 sm:grid-cols-4"
         >
           <div>
-            <dt className="text-slate-700">Candle #{selectedCandle.index}</dt>
+            <dt className="text-slate-700">Candle #{selectedCandle.resolvedIndex}</dt>
             <dd className="flex items-center gap-1 font-semibold">
               <span aria-hidden="true">
-                {selectedCandle.close > selectedCandle.open
+                {Number(selectedCandle.close) > Number(selectedCandle.open)
                   ? '▲'
-                  : selectedCandle.close < selectedCandle.open
+                  : Number(selectedCandle.close) < Number(selectedCandle.open)
                     ? '▼'
                     : '▬'}
               </span>
               <span>
-                {selectedCandle.close > selectedCandle.open
+                {Number(selectedCandle.close) > Number(selectedCandle.open)
                   ? 'Bullish'
-                  : selectedCandle.close < selectedCandle.open
+                  : Number(selectedCandle.close) < Number(selectedCandle.open)
                     ? 'Bearish'
                     : 'Doji'}
               </span>
@@ -596,15 +600,21 @@ export function InsyteChart({
           <div>
             <dt className="text-slate-700">Body</dt>
             <dd className="font-semibold">
-              {Math.abs(selectedCandle.close - selectedCandle.open).toFixed(2)}
+              {Math.abs(Number(selectedCandle.close) - Number(selectedCandle.open)).toFixed(2)}
             </dd>
           </div>
           <div>
             <dt className="text-slate-700">Upper / Lower Wick</dt>
             <dd className="font-semibold">
-              {(selectedCandle.high - Math.max(selectedCandle.open, selectedCandle.close)).toFixed(2)}{' '}
+              {(
+                Number(selectedCandle.high) -
+                Math.max(Number(selectedCandle.open), Number(selectedCandle.close))
+              ).toFixed(2)}{' '}
               /{' '}
-              {(Math.min(selectedCandle.open, selectedCandle.close) - selectedCandle.low).toFixed(2)}
+              {(
+                Math.min(Number(selectedCandle.open), Number(selectedCandle.close)) -
+                Number(selectedCandle.low)
+              ).toFixed(2)}
             </dd>
           </div>
         </dl>

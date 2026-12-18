@@ -20,22 +20,24 @@ export function generateSyntheticDevCandles(count = 60, seed = 42): readonly Can
 
   for (let i = 0; i < count; i += 1) {
     const drift = (nextRand() - 0.48) * 3.2;
-    const open = Number(prevClose.toFixed(2));
-    const close = Number(Math.max(10, open + drift).toFixed(2));
+    const openNum = Number(prevClose.toFixed(2));
+    const closeNum = Number(Math.max(10, openNum + drift).toFixed(2));
     const upperWick = Number((nextRand() * 2.1).toFixed(2));
     const lowerWick = Number((nextRand() * 2.1).toFixed(2));
-    const high = Number((Math.max(open, close) + upperWick).toFixed(2));
-    const low = Number(Math.max(1, Math.min(open, close) - lowerWick).toFixed(2));
+    const highNum = Number((Math.max(openNum, closeNum) + upperWick).toFixed(2));
+    const lowNum = Number(Math.max(1, Math.min(openNum, closeNum) - lowerWick).toFixed(2));
+    const volNum = Math.floor(1000 + nextRand() * 5000);
 
     candles.push({
       index: i,
       timestamp: new Date(baseEpochMs + i * 15 * 60 * 1000).toISOString(),
-      open,
-      high,
-      low,
-      close,
+      open: openNum.toFixed(2),
+      high: highNum.toFixed(2),
+      low: lowNum.toFixed(2),
+      close: closeNum.toFixed(2),
+      volume: String(volNum),
     });
-    prevClose = close;
+    prevClose = closeNum;
   }
 
   return candles;

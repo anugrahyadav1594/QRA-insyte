@@ -17,6 +17,7 @@
     "@insyte/features-tutorial": "*",
     "@insyte/mocks": "*",
     "@insyte/ui": "*",
+    "@supabase/supabase-js": "2.120.1",
     "@tanstack/react-query": "5.108.6",
     "next": "16.5.0",
     "react": "19.3.1",

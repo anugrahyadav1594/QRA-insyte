@@ -45,7 +45,7 @@ export function ProfileScreen({
         {profile.photoUrl ? (
           <img
             src={profile.photoUrl}
-            alt={`${profile.name} profile photo`}
+            alt={`${profile.name ?? 'Learner'} profile photo`}
             className="h-14 w-14 rounded-full border border-slate-300 object-cover"
           />
         ) : (
@@ -53,12 +53,16 @@ export function ProfileScreen({
             aria-hidden="true"
             className="flex h-14 w-14 items-center justify-center rounded-full border border-slate-400 bg-slate-100 text-lg font-bold text-slate-900"
           >
-            {profile.name.slice(0, 1).toUpperCase()}
+            {(profile.name ?? 'L').slice(0, 1).toUpperCase()}
           </div>
         )}
         <div className="space-y-0.5">
-          <h1 className="text-2xl font-bold">{profile.name}</h1>
-          <p className="text-sm text-slate-700">{profile.email}</p>
+          <h1 className="text-2xl font-bold">{profile.name ?? 'Learner'}</h1>
+          {profile.email ? (
+            <p className="text-sm text-slate-700">{profile.email}</p>
+          ) : (
+            <p className="text-xs text-slate-700">ID: {profile.id}</p>
+          )}
         </div>
       </header>
 

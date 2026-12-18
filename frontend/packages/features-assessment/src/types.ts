@@ -1,3 +1,5 @@
+import type { AssessmentResult } from '@insyte/api-client';
+
 export interface AssessmentEntryViewModel {
   readonly unlocked: boolean;
   readonly statusMessage?: string | null;
@@ -63,4 +65,44 @@ export type AssessmentResultViewModel = EvaluatorOutput;
  */
 export function adaptEvaluatorResult(raw: EvaluatorOutput): AssessmentResultViewModel {
   return raw;
+}
+
+export function adaptApiAssessmentResult(res: AssessmentResult): AssessmentResultViewModel {
+  const byId = new Map(res.criticalChecks.map((c) => [c.id, c]));
+  const rbExp = byId.get('risk_budget_correct')?.explanation;
+  const rpuExp = byId.get('risk_per_unit_correct')?.explanation;
+  const mpsExp = byId.get('max_position_size_correct')?.explanation;
+  return {
+    attempt_id: res.attemptId,
+    attempt_complete: true,
+    score: Number(res.totalScore),
+    graduated: res.graduated,
+    rubric_version: res.rubricVersion,
+    skill_scores: res.skillBreakdown.map((s) => ({
+      skill: s.skill,
+      score: Number(s.marks),
+      max_score: Number(s.maxMarks),
+    })),
+    question_results: (res.questionResults ?? []).map((q) => ({
+      id: q.questionId,
+      awarded: Number(q.marks),
+      max: Number(q.maxMarks),
+      correctness: q.correct ? 'correct' : 'incorrect',
+      reason_code: q.reasonCode,
+    })),
+    critical_flags: {
+      risk_budget_correct: byId.get('risk_budget_correct')?.passed ?? false,
+      risk_per_unit_correct: byId.get('risk_per_unit_correct')?.passed ?? false,
+      max_position_size_correct: byId.get('max_position_size_correct')?.passed ?? false,
+      explanations: {
+        ...(typeof rbExp === 'string' ? { risk_budget: rbExp } : {}),
+        ...(typeof rpuExp === 'string' ? { risk_per_unit: rpuExp } : {}),
+        ...(typeof mpsExp === 'string' ? { max_position_size: mpsExp } : {}),
+      },
+    },
+    feedback: res.feedback,
+    xp_delta: Number(res.xpDelta),
+    xp_balance: Number(res.xpBalance),
+    best_score: Number(res.bestScore),
+  };
 }

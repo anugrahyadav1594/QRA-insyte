@@ -11,13 +11,17 @@ describe('ProfileScreen', () => {
       <ProfileScreen
         progressionState={state}
         profile={{
+          id: '00000000-0000-4000-8000-000000000001',
           name: 'Asha',
           photoUrl: null,
           email: 'asha@example.com',
-          xpBalance: 120,
+          xpBalance: '120',
+          state,
+          completedStages: [1, 2, 3, 4, 5, 6],
           completedStagesCount: 6,
           totalStages: 6,
-          bestAssessmentScore: state === 'graduated' ? 88 : null,
+          tutorialCompleted: true,
+          bestAssessmentScore: state === 'graduated' ? '88' : null,
           graduated: state === 'graduated',
           badgeUnlocked: state === 'graduated',
           badgeName: 'Market Initiate',
@@ -39,12 +43,16 @@ describe('ProfileScreen', () => {
       <ProfileScreen
         progressionState="unknown_state"
         profile={{
+          id: '00000000-0000-4000-8000-000000000001',
           name: 'Asha',
           photoUrl: null,
           email: 'asha@example.com',
-          xpBalance: 0,
+          xpBalance: '0',
+          state: 'unknown_state',
+          completedStages: [],
           completedStagesCount: 0,
           totalStages: 6,
+          tutorialCompleted: false,
           bestAssessmentScore: null,
           graduated: false,
           badgeUnlocked: false,

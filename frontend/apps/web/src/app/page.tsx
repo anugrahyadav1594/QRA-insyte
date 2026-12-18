@@ -17,6 +17,7 @@ export default function HomePage() {
           adapter={adapter}
           onStartOrResumeTutorial={() => router.push('/tutorial')}
           onOpenTutorialComplete={() => router.push('/tutorial/complete')}
+          onOpenAssessment={() => router.push('/assessment')}
         />
       </main>
     </Providers>

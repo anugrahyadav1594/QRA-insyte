@@ -6,14 +6,29 @@ import { CodexScreen } from '../CodexScreen';
 
 describe('CodexScreen', () => {
   it('renders locked and unlocked variants for Market Foundations', () => {
+    const baseReqs = {
+      minimumScore: '80',
+      maximumScore: '100',
+      requiredCriticalChecks: [
+        'risk_budget_correct',
+        'risk_per_unit_correct',
+        'max_position_size_correct',
+      ],
+    };
+
     const { rerender } = render(
       <CodexScreen
         entry={{
           id: 'market-foundations',
           title: 'Market Foundations',
           unlocked: false,
+          unlockedAt: null,
+          badgeUnlocked: false,
           badgeName: 'Market Initiate',
+          unlockRequirements: baseReqs,
+          contentAvailable: true,
           summary: null,
+          content: null,
         }}
       />,
     );
@@ -27,8 +42,13 @@ describe('CodexScreen', () => {
           id: 'market-foundations',
           title: 'Market Foundations',
           unlocked: true,
+          unlockedAt: '2024-02-01T10:00:00Z',
+          badgeUnlocked: true,
           badgeName: 'Market Initiate',
-          summary: '[PLACEHOLDER-COPY: Market Foundations codex entry]',
+          unlockRequirements: baseReqs,
+          contentAvailable: true,
+          summary: '[PLACEHOLDER-COPY: Market Foundations summary]',
+          content: '[PLACEHOLDER-COPY: Market Foundations codex entry]',
         }}
       />,
     );

@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { createInsyteQueryClient } from '@insyte/api-client';
 import { ReconnectBanner } from '@insyte/ui';
 import { AppFooter } from './AppFooter';
+import { AppNav } from './AppNav';
 
 export interface ReconnectContextValue {
   reconnectRevision: number;
@@ -82,7 +83,8 @@ export function Providers({
             PROVISIONAL MOCK MODE — Responses are simulated; not backend authoritative.
           </div>
         ) : null}
-        <div className="mx-auto max-w-6xl px-4 pt-3">
+        <AppNav />
+        <div className="mx-auto max-w-6xl px-4">
           <ReconnectBanner
             visible={needsSync}
             refreshedNotice={refreshedNotice}

@@ -6,10 +6,11 @@ describe('packages/chart utilities', () => {
     const candles = Array.from({ length: 300 }, (_, i) => ({
       index: i,
       timestamp: new Date(Date.UTC(2024, 0, 1) + i * 60_000).toISOString(),
-      open: 100,
-      high: 102,
-      low: 99,
-      close: 101,
+      open: '100.00',
+      high: '102.00',
+      low: '99.00',
+      close: '101.00',
+      volume: '1000',
     }));
 
     const windowed = windowCandles(candles, 120);

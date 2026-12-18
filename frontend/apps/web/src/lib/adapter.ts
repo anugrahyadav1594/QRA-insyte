@@ -1,4 +1,5 @@
 import { createHttpAdapter, type InsyteApiAdapter } from '@insyte/api-client';
+import { getSupabaseAccessToken } from './supabase-auth';
 
 let cachedAdapter: InsyteApiAdapter | null = null;
 
@@ -15,6 +16,9 @@ export function getApiAdapter(): InsyteApiAdapter {
     return cachedAdapter;
   }
 
-  cachedAdapter = createHttpAdapter(process.env.NEXT_PUBLIC_API_BASE_URL ?? '');
+  cachedAdapter = createHttpAdapter(
+    process.env.NEXT_PUBLIC_API_BASE_URL ?? '',
+    getSupabaseAccessToken,
+  );
   return cachedAdapter;
 }

@@ -16,6 +16,7 @@ export default function TutorialCompletePage() {
         <TutorialCompleteScreen
           adapter={adapter}
           onBackToEntry={() => router.push('/')}
+          onEnterAssessment={() => router.push('/assessment')}
         />
       </main>
     </Providers>
