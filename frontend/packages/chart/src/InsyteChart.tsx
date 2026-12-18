@@ -515,11 +515,70 @@ export function InsyteChart({
     requestAnimationFrame(syncZoneCoords);
   };
 
-  const modeButtons: { id: ChartToolMode; label: string }[] = [
-    { id: 'pan', label: 'Pan' },
-    { id: 'zoom', label: 'Zoom' },
-    { id: 'draw', label: 'Draw' },
+  const modeButtons: { id: ChartToolMode; label: string; tooltip: string }[] = [
+    { id: 'pan', label: 'Pan', tooltip: 'Pan Chart' },
+    { id: 'zoom', label: 'Zoom', tooltip: 'Zoom Chart' },
+    { id: 'draw', label: 'Draw', tooltip: 'Draw Tools' },
   ];
+
+  const renderModeIcon = (id: ChartToolMode) => {
+    if (id === 'pan') {
+      return (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-5 w-5 shrink-0"
+        >
+          <path d="M5 9l-3 3 3 3" />
+          <path d="M9 5l3-3 3 3" />
+          <path d="M15 19l-3 3-3-3" />
+          <path d="M19 9l3 3-3 3" />
+          <path d="M2 12h20" />
+          <path d="M12 2v20" />
+        </svg>
+      );
+    }
+    if (id === 'zoom') {
+      return (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-5 w-5 shrink-0"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
+      );
+    }
+    return (
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="h-5 w-5 shrink-0"
+      >
+        <path d="M12 20h9" />
+        <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+      </svg>
+    );
+  };
+
+  const tooltipClass =
+    'pointer-events-none invisible absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white opacity-0 shadow-md transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 motion-reduce:transition-none';
 
   const liveAnnouncement = useMemo(() => {
     const parts: string[] = [`Tool mode: ${toolMode}.`];
@@ -548,7 +607,7 @@ export function InsyteChart({
         </div>
       ) : null}
 
-      {/* Explicit reversible tool mode bar (>=44x44 touch targets) */}
+      {/* Explicit reversible icon tool mode bar (>=44x44 touch targets with hover tooltips) */}
       <div
         role="toolbar"
         aria-label="Chart tool modes"
@@ -557,121 +616,284 @@ export function InsyteChart({
         {modeButtons.map((btn) => {
           const active = toolMode === btn.id;
           return (
-            <button
-              key={btn.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onToolModeChange(btn.id)}
-              className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 motion-reduce:transition-none ${active
-                ? 'border-slate-900 bg-slate-900 text-white'
-                : 'border-slate-400 bg-white text-slate-900 hover:bg-slate-100'
+            <div key={btn.id} className="group relative inline-flex">
+              <button
+                type="button"
+                aria-label={btn.label}
+                aria-pressed={active}
+                title={btn.tooltip}
+                onClick={() => onToolModeChange(btn.id)}
+                className={`relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 p-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 motion-reduce:transition-none ${
+                  active
+                    ? 'border-[#0f172a] border-b-2 bg-slate-900 text-white'
+                    : 'border-slate-300 border-b-4 bg-white text-slate-900 hover:bg-slate-100'
                 }`}
-            >
-              {active ? (
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 12 12"
-                  fill="currentColor"
-                  className="h-2.5 w-2.5 shrink-0"
-                >
-                  <circle cx="6" cy="6" r="4" />
-                </svg>
-              ) : null}
-              <span>{btn.label}</span>
-            </button>
+              >
+                {active ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-white"
+                  />
+                ) : null}
+                {renderModeIcon(btn.id)}
+              </button>
+              <span aria-hidden="true" className={tooltipClass}>
+                {btn.tooltip}
+              </span>
+            </div>
           );
         })}
 
         {toolMode === 'zoom' ? (
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              aria-label="Zoom in"
-              onClick={() => handleZoomStep('in')}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-400 bg-white px-3 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
-            >
-              Zoom +
-            </button>
-            <button
-              type="button"
-              aria-label="Zoom out"
-              onClick={() => handleZoomStep('out')}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-400 bg-white px-3 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
-            >
-              Zoom −
-            </button>
-            <button
-              type="button"
-              aria-label="Reset chart zoom"
-              onClick={() => handleZoomStep('reset')}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-400 bg-white px-3 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
-            >
-              Fit
-            </button>
+          <div className="flex items-center gap-1.5 border-l-2 border-slate-200 pl-2">
+            <div className="group relative inline-flex">
+              <button
+                type="button"
+                aria-label="Zoom in"
+                title="Zoom In"
+                onClick={() => handleZoomStep('in')}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-slate-300 bg-white p-2 text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-5 w-5"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="M20 20l-3.5-3.5" />
+                  <path d="M11 8v6M8 11h6" />
+                </svg>
+              </button>
+              <span aria-hidden="true" className={tooltipClass}>
+                Zoom In
+              </span>
+            </div>
+
+            <div className="group relative inline-flex">
+              <button
+                type="button"
+                aria-label="Zoom out"
+                title="Zoom Out"
+                onClick={() => handleZoomStep('out')}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-slate-300 bg-white p-2 text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-5 w-5"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="M20 20l-3.5-3.5" />
+                  <path d="M8 11h6" />
+                </svg>
+              </button>
+              <span aria-hidden="true" className={tooltipClass}>
+                Zoom Out
+              </span>
+            </div>
+
+            <div className="group relative inline-flex">
+              <button
+                type="button"
+                aria-label="Reset chart zoom"
+                title="Fit to Screen"
+                onClick={() => handleZoomStep('reset')}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-slate-300 bg-white p-2 text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-5 w-5"
+                >
+                  <path d="M4 9V4h5" />
+                  <path d="M20 9V4h-5" />
+                  <path d="M4 15v5h5" />
+                  <path d="M20 15v5h-5" />
+                </svg>
+              </button>
+              <span aria-hidden="true" className={tooltipClass}>
+                Fit to Screen
+              </span>
+            </div>
           </div>
         ) : null}
 
         {toolMode === 'draw' ? (
-          <>
+          <div className="flex flex-wrap items-center gap-1.5 border-l-2 border-slate-200 pl-2">
             {onDrawSubModeChange ? (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  aria-pressed={drawSubMode === 'zone'}
-                  onClick={() => onDrawSubModeChange('zone')}
-                  className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${drawSubMode === 'zone'
-                    ? 'border-sky-700 bg-sky-100 text-sky-950'
-                    : 'border-slate-300 bg-white text-slate-800'
-                    }`}
-                >
-                  Zone
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={drawSubMode === 'swing'}
-                  onClick={() => onDrawSubModeChange('swing')}
-                  className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${drawSubMode === 'swing'
-                    ? 'border-sky-700 bg-sky-100 text-sky-950'
-                    : 'border-slate-300 bg-white text-slate-800'
-                    }`}
-                >
-                  Swing Marker
-                </button>
-                {drawSubMode === 'zone' ? (
+              <>
+                <div className="group relative inline-flex">
                   <button
                     type="button"
-                    onClick={() => {
-                      if (zone) {
-                        onZoneChange(null);
-                      } else {
-                        const mid = visibleCandles[visibleCandles.length - 1];
-                        const center = mid ? Number(mid.close) : 100;
-                        const halfSpan = Math.min(2, maxZoneWidth / 2);
-                        onZoneChange(
-                          clampZoneInterval(
-                            center - halfSpan,
-                            center + halfSpan,
-                            maxZoneWidth,
-                            'high',
-                          ),
-                        );
-                      }
-                    }}
-                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-400 bg-white px-3 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+                    aria-label="Zone"
+                    aria-pressed={drawSubMode === 'zone'}
+                    title="Price Zone"
+                    onClick={() => onDrawSubModeChange('zone')}
+                    className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                      drawSubMode === 'zone'
+                        ? 'border-sky-700 border-b-2 bg-sky-100 text-sky-950'
+                        : 'border-slate-300 border-b-4 bg-white text-slate-800 hover:bg-slate-100'
+                    }`}
                   >
-                    {zone ? 'Clear Zone' : 'Place Zone'}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-5 w-5"
+                    >
+                      <rect x="3" y="7" width="18" height="10" rx="1.5" fill="currentColor" fillOpacity="0.18" />
+                      <path d="M3 7h18M3 17h18" />
+                    </svg>
                   </button>
+                  <span aria-hidden="true" className={tooltipClass}>
+                    Price Zone
+                  </span>
+                </div>
+
+                <div className="group relative inline-flex">
+                  <button
+                    type="button"
+                    aria-label="Swing Marker"
+                    aria-pressed={drawSubMode === 'swing'}
+                    title="Swing Marker"
+                    onClick={() => onDrawSubModeChange('swing')}
+                    className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                      drawSubMode === 'swing'
+                        ? 'border-sky-700 border-b-2 bg-sky-100 text-sky-950'
+                        : 'border-slate-300 border-b-4 bg-white text-slate-800 hover:bg-slate-100'
+                    }`}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-5 w-5"
+                    >
+                      <path d="M3 16l5-7 5 5 5-8 3 4" />
+                      <circle cx="8" cy="9" r="2" fill="currentColor" />
+                      <circle cx="18" cy="6" r="2" fill="currentColor" />
+                    </svg>
+                  </button>
+                  <span aria-hidden="true" className={tooltipClass}>
+                    Swing Marker
+                  </span>
+                </div>
+
+                {drawSubMode === 'zone' ? (
+                  <div className="group relative inline-flex">
+                    <button
+                      type="button"
+                      aria-label={zone ? 'Clear Zone' : 'Place Zone'}
+                      title={zone ? 'Clear Zone' : 'Place Zone'}
+                      onClick={() => {
+                        if (zone) {
+                          onZoneChange(null);
+                        } else {
+                          const mid = visibleCandles[visibleCandles.length - 1];
+                          const center = mid ? Number(mid.close) : 100;
+                          const halfSpan = Math.min(2, maxZoneWidth / 2);
+                          onZoneChange(
+                            clampZoneInterval(
+                              center - halfSpan,
+                              center + halfSpan,
+                              maxZoneWidth,
+                              'high',
+                            ),
+                          );
+                        }
+                      }}
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-slate-300 bg-white p-2 text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+                    >
+                      {zone ? (
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-5 w-5"
+                        >
+                          <path d="M3 6h18" />
+                          <path d="M8 6V4h8v2" />
+                          <path d="M19 6l-1 14H6L5 6" />
+                          <path d="M10 11v5M14 11v5" />
+                        </svg>
+                      ) : (
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-5 w-5"
+                        >
+                          <rect x="3" y="6" width="18" height="12" rx="2" strokeDasharray="3 2" />
+                          <path d="M12 9v6M9 12h6" />
+                        </svg>
+                      )}
+                    </button>
+                    <span aria-hidden="true" className={tooltipClass}>
+                      {zone ? 'Clear Zone' : 'Place Zone'}
+                    </span>
+                  </div>
                 ) : null}
-              </div>
+              </>
             ) : null}
-            <button
-              type="button"
-              onClick={() => onToolModeChange('pan')}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-red-700 bg-red-50 px-3 py-2 text-xs font-semibold text-red-950 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
-            >
-              Exit Draw Mode
-            </button>
-          </>
+
+            <div className="group relative inline-flex">
+              <button
+                type="button"
+                aria-label="Exit Draw Mode"
+                title="Exit Draw Mode"
+                onClick={() => onToolModeChange('pan')}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-red-300 bg-red-50 p-2 text-red-900 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-5 w-5"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M15 9l-6 6M9 9l6 6" />
+                </svg>
+              </button>
+              <span aria-hidden="true" className={tooltipClass}>
+                Exit Draw Mode
+              </span>
+            </div>
+          </div>
         ) : null}
       </div>
 
