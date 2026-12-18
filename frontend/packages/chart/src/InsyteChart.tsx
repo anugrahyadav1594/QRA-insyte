@@ -266,7 +266,19 @@ export function InsyteChart({
     const chart = chartRef.current;
     if (!chart) return;
 
-    const onClick = (param: { time?: Time }) => {
+    const onClick = (param: { time?: Time; point?: { x: number; y: number } }) => {
+      if (toolMode === 'draw' && drawSubMode === 'zone' && !zone && seriesRef.current) {
+        const y = param.point?.y;
+        const tappedPrice = y !== undefined ? seriesRef.current.coordinateToPrice(y) : null;
+        if (tappedPrice !== null) {
+          const halfSpan = Math.min(2, maxZoneWidth / 2);
+          onZoneChange(
+            clampZoneInterval(tappedPrice - halfSpan, tappedPrice + halfSpan, maxZoneWidth, 'high'),
+          );
+          return;
+        }
+      }
+
       if (typeof param.time !== 'number') return;
       const idx = timeToIndexMap.get(param.time);
       if (idx === undefined) return;
@@ -286,7 +298,17 @@ export function InsyteChart({
     return () => {
       chart.unsubscribeClick(onClick);
     };
-  }, [timeToIndexMap, toolMode, drawSubMode, swingMarkers, onSelectCandle, onSwingMarkersChange]);
+  }, [
+    timeToIndexMap,
+    toolMode,
+    drawSubMode,
+    zone,
+    maxZoneWidth,
+    swingMarkers,
+    onZoneChange,
+    onSelectCandle,
+    onSwingMarkersChange,
+  ]);
 
   const handleZoneHandlePointerDown =
     (handle: 'low' | 'high') => (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -483,6 +505,31 @@ export function InsyteChart({
                 >
                   Swing Marker
                 </button>
+                {drawSubMode === 'zone' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (zone) {
+                        onZoneChange(null);
+                      } else {
+                        const mid = visibleCandles[visibleCandles.length - 1];
+                        const center = mid ? Number(mid.close) : 100;
+                        const halfSpan = Math.min(2, maxZoneWidth / 2);
+                        onZoneChange(
+                          clampZoneInterval(
+                            center - halfSpan,
+                            center + halfSpan,
+                            maxZoneWidth,
+                            'high',
+                          ),
+                        );
+                      }
+                    }}
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-400 bg-white px-3 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+                  >
+                    {zone ? 'Clear Zone' : 'Place Zone'}
+                  </button>
+                ) : null}
               </div>
             ) : null}
             <button
