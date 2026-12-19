@@ -578,7 +578,7 @@ export function InsyteChart({
   };
 
   const tooltipClass =
-    'pointer-events-none invisible absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white opacity-0 shadow-md transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 motion-reduce:transition-none';
+    'pointer-events-none invisible absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white opacity-0 shadow-md transition-opacity group-hover:visible group-hover:opacity-100 peer-focus-visible:visible peer-focus-visible:opacity-100 motion-reduce:transition-none';
 
   const liveAnnouncement = useMemo(() => {
     const parts: string[] = [`Tool mode: ${toolMode}.`];
@@ -623,7 +623,7 @@ export function InsyteChart({
                 aria-pressed={active}
                 title={btn.tooltip}
                 onClick={() => onToolModeChange(btn.id)}
-                className={`relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 p-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 motion-reduce:transition-none ${
+                className={`peer relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 p-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 motion-reduce:transition-none ${
                   active
                     ? 'border-[#0f172a] border-b-2 bg-slate-900 text-white'
                     : 'border-slate-300 border-b-4 bg-white text-slate-900 hover:bg-slate-100'
@@ -652,7 +652,7 @@ export function InsyteChart({
                 aria-label="Zoom in"
                 title="Zoom In"
                 onClick={() => handleZoomStep('in')}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-slate-300 bg-white p-2 text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+                className="peer inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-slate-300 bg-white p-2 text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
               >
                 <svg
                   aria-hidden="true"
@@ -680,7 +680,7 @@ export function InsyteChart({
                 aria-label="Zoom out"
                 title="Zoom Out"
                 onClick={() => handleZoomStep('out')}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-slate-300 bg-white p-2 text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+                className="peer inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-slate-300 bg-white p-2 text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
               >
                 <svg
                   aria-hidden="true"
@@ -708,7 +708,7 @@ export function InsyteChart({
                 aria-label="Reset chart zoom"
                 title="Fit to Screen"
                 onClick={() => handleZoomStep('reset')}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-slate-300 bg-white p-2 text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+                className="peer inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-slate-300 bg-white p-2 text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
               >
                 <svg
                   aria-hidden="true"
@@ -744,7 +744,7 @@ export function InsyteChart({
                     aria-pressed={drawSubMode === 'zone'}
                     title="Price Zone"
                     onClick={() => onDrawSubModeChange('zone')}
-                    className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                    className={`peer inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
                       drawSubMode === 'zone'
                         ? 'border-sky-700 border-b-2 bg-sky-100 text-sky-950'
                         : 'border-slate-300 border-b-4 bg-white text-slate-800 hover:bg-slate-100'
@@ -776,7 +776,7 @@ export function InsyteChart({
                     aria-pressed={drawSubMode === 'swing'}
                     title="Swing Marker"
                     onClick={() => onDrawSubModeChange('swing')}
-                    className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                    className={`peer inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
                       drawSubMode === 'swing'
                         ? 'border-sky-700 border-b-2 bg-sky-100 text-sky-950'
                         : 'border-slate-300 border-b-4 bg-white text-slate-800 hover:bg-slate-100'
@@ -825,7 +825,7 @@ export function InsyteChart({
                           );
                         }
                       }}
-                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-slate-300 bg-white p-2 text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+                      className="peer inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-slate-300 bg-white p-2 text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                     >
                       {zone ? (
                         <svg
@@ -873,7 +873,7 @@ export function InsyteChart({
                 aria-label="Exit Draw Mode"
                 title="Exit Draw Mode"
                 onClick={() => onToolModeChange('pan')}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-red-300 bg-red-50 p-2 text-red-900 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+                className="peer inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-b-4 border-red-300 bg-red-50 p-2 text-red-900 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
               >
                 <svg
                   aria-hidden="true"
