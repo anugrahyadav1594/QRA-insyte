@@ -21,6 +21,116 @@ function toUtcTimestamp(iso: string): UTCTimestamp {
   return Math.floor(Date.parse(iso) / 1000) as UTCTimestamp;
 }
 
+function AnimatedSubToolbar({
+  mode,
+  renderContent,
+}: {
+  mode: 'zoom' | 'draw' | null;
+  renderContent: (activeMode: 'zoom' | 'draw') => React.ReactNode;
+}) {
+  const [displayedMode, setDisplayedMode] = useState<'zoom' | 'draw' | null>(mode);
+  const [visible, setVisible] = useState(mode !== null);
+
+  useEffect(() => {
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (reduced) {
+      setDisplayedMode(mode);
+      setVisible(mode !== null);
+      return;
+    }
+
+    if (mode === displayedMode) {
+      if (mode !== null) {
+        const frame = requestAnimationFrame(() => setVisible(true));
+        return () => cancelAnimationFrame(frame);
+      }
+      setVisible(false);
+      return;
+    }
+
+    // Switching from null -> zoom/draw: enter immediately
+    if (displayedMode === null && mode !== null) {
+      setDisplayedMode(mode);
+      setVisible(false);
+      const frame = requestAnimationFrame(() => setVisible(true));
+      return () => cancelAnimationFrame(frame);
+    }
+
+    // Closing or switching zoom <-> draw: exit current first, then swap
+    setVisible(false);
+    const timer = window.setTimeout(() => {
+      setDisplayedMode(mode);
+      if (mode !== null) {
+        requestAnimationFrame(() => setVisible(true));
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [mode, displayedMode]);
+
+  if (!displayedMode) return null;
+
+  return (
+    <div
+      className={`flex origin-left flex-wrap items-center gap-1.5 border-l-2 border-slate-200 pl-2 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none ${
+        visible
+          ? 'translate-x-0 scale-100 opacity-100'
+          : 'pointer-events-none -translate-x-1.5 scale-95 opacity-0'
+      }`}
+    >
+      {renderContent(displayedMode)}
+    </div>
+  );
+}
+
+function AnimatedSubItem({
+  open,
+  children,
+}: {
+  open: boolean;
+  children: React.ReactNode;
+}) {
+  const [rendered, setRendered] = useState(open);
+  const [visible, setVisible] = useState(open);
+
+  useEffect(() => {
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      setRendered(open);
+      setVisible(open);
+      return;
+    }
+
+    if (open) {
+      setRendered(true);
+      const frame = requestAnimationFrame(() => setVisible(true));
+      return () => cancelAnimationFrame(frame);
+    }
+
+    setVisible(false);
+    const timer = window.setTimeout(() => setRendered(false), 150);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  if (!rendered) return null;
+
+  return (
+    <div
+      className={`inline-flex origin-left transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none ${
+        visible
+          ? 'translate-x-0 scale-100 opacity-100'
+          : 'pointer-events-none -translate-x-1.5 scale-95 opacity-0'
+      }`}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function windowCandles(candles: readonly Candle[], maxVisibleBars: number): readonly Candle[] {
   if (candles.length <= maxVisibleBars) return candles;
   return candles.slice(candles.length - maxVisibleBars);
@@ -644,8 +754,11 @@ export function InsyteChart({
           );
         })}
 
-        {toolMode === 'zoom' ? (
-          <div className="flex items-center gap-1.5 border-l-2 border-slate-200 pl-2">
+        <AnimatedSubToolbar
+          mode={toolMode === 'zoom' || toolMode === 'draw' ? toolMode : null}
+          renderContent={(activeMode) =>
+            activeMode === 'zoom' ? (
+              <>
             <div className="group relative inline-flex">
               <button
                 type="button"
@@ -730,11 +843,9 @@ export function InsyteChart({
                 Fit to Screen
               </span>
             </div>
-          </div>
-        ) : null}
-
-        {toolMode === 'draw' ? (
-          <div className="flex flex-wrap items-center gap-1.5 border-l-2 border-slate-200 pl-2">
+              </>
+            ) : (
+              <>
             {onDrawSubModeChange ? (
               <>
                 <div className="group relative inline-flex">
@@ -802,7 +913,7 @@ export function InsyteChart({
                   </span>
                 </div>
 
-                {drawSubMode === 'zone' ? (
+                <AnimatedSubItem open={drawSubMode === 'zone'}>
                   <div className="group relative inline-flex">
                     <button
                       type="button"
@@ -863,7 +974,7 @@ export function InsyteChart({
                       {zone ? 'Clear Zone' : 'Place Zone'}
                     </span>
                   </div>
-                ) : null}
+                </AnimatedSubItem>
               </>
             ) : null}
 
@@ -893,8 +1004,10 @@ export function InsyteChart({
                 Exit Draw Mode
               </span>
             </div>
-          </div>
-        ) : null}
+              </>
+            )
+          }
+        />
       </div>
 
       {/* Chart Canvas + Zone Overlay (keyboard-navigable region with text alternative) */}
